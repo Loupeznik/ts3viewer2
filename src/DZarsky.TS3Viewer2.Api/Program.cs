@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using DZarsky.TS3Viewer2.Api.Common;
@@ -70,10 +71,8 @@ builder.Services.AddSerilog();
 builder.Services.AddSingleton(Log.Logger);
 builder.Services.AddMemoryCache();
 
-builder.Services.AddControllers().AddJsonOptions(options =>
-{
-    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
-});
+builder.Services.AddControllers().AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions));
+builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalErrorHandler>();
@@ -127,12 +126,17 @@ builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
 });
 
+var rateLimits = builder.Configuration.GetSection("Security:RateLimits");
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(EndpointPolicyConstants.AuthRateLimitPolicy, context => FixedWindowPerClient(context, 10, TimeSpan.FromMinutes(1)));
-    options.AddPolicy(EndpointPolicyConstants.RegistrationRateLimitPolicy, context => FixedWindowPerClient(context, 5, TimeSpan.FromMinutes(10)));
-    options.AddPolicy(EndpointPolicyConstants.UploadRateLimitPolicy, context => FixedWindowPerClient(context, 10, TimeSpan.FromMinutes(1)));
+    options.AddPolicy(EndpointPolicyConstants.AuthRateLimitPolicy,
+        context => FixedWindowPerClient(context, rateLimits.GetValue("AuthPerMinute", 10), TimeSpan.FromMinutes(1)));
+    options.AddPolicy(EndpointPolicyConstants.RegistrationRateLimitPolicy,
+        context => FixedWindowPerClient(context, rateLimits.GetValue("RegistrationPer10Minutes", 5), TimeSpan.FromMinutes(10)));
+    options.AddPolicy(EndpointPolicyConstants.UploadRateLimitPolicy,
+        context => FixedWindowPerClient(context, rateLimits.GetValue("UploadPerMinute", 10), TimeSpan.FromMinutes(1)));
 });
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -196,6 +200,13 @@ app.MapControllers();
 
 await app.RunAsync();
 return;
+
+// The OpenAPI document is generated from the HTTP JSON options, so both option sets must agree.
+static void ConfigureJson(JsonSerializerOptions options)
+{
+    options.Converters.Add(new JsonStringEnumConverter());
+    options.NumberHandling = JsonNumberHandling.Strict;
+}
 
 static RateLimitPartition<string> FixedWindowPerClient(HttpContext context, int permitLimit, TimeSpan window) =>
     RateLimitPartition.GetFixedWindowLimiter(
