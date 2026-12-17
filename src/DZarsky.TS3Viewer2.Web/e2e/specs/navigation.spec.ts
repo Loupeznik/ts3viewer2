@@ -8,7 +8,7 @@ test.describe("Navigation", () => {
 
   test.describe("Navbar links", () => {
     test.beforeEach(async ({ page }) => {
-      await page.route("**/api/**", (route) =>
+      await page.route("**/api/v1/**", (route) =>
         route.fulfill({ status: 200, body: JSON.stringify([]) }),
       );
       await page.goto("/");

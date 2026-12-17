@@ -46,4 +46,4 @@ const initializeTokenResolver = () => {
 
 initializeTokenResolver();
 
-export { _localAppTokenStorageKey, getAppToken, isTokenExpired, setTokenExpiration, revokeToken };
+export { _localAppTokenStorageKey, getAppToken, isTokenExpired, revokeToken, setTokenExpiration };

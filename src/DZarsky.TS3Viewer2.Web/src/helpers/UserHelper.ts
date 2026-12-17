@@ -69,5 +69,5 @@ const checkPermissions = (permissions: string | string[], permissionsToCheck: st
   }
 };
 
-export { getCurrentUser, signIn, checkPermissions };
 export type { CurrentUserProps };
+export { checkPermissions, getCurrentUser, signIn };

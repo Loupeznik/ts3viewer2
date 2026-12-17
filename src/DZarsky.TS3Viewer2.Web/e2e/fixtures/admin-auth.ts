@@ -4,6 +4,7 @@ export async function setupAdminAuth(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const payload = btoa('{"sub":"testadmin","permissions":["ServerAdmin"],"role":"Admin"}');
     localStorage.setItem("api_app_token", `eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.${payload}.fake-sig`);
+    localStorage.setItem("app_token_expiration", new Date(Date.now() + 60 * 60 * 1000).toUTCString());
   });
 }
 

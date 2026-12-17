@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Minus, Pause, Play, Plus, Square, Youtube } from "lucide-react";
+import { Minus, Pause, Play, Plus, Square, SquarePlay } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -130,7 +130,7 @@ export const AudioBotPage = () => {
                     <FormItem className="flex-1">
                       <FormControl>
                         <div className="relative">
-                          <Youtube className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                          <SquarePlay className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                           <Input
                             {...field}
                             placeholder="https://www.youtube.com/watch?v=wjRWpwOTsUo"

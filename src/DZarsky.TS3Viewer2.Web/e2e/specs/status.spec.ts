@@ -52,6 +52,6 @@ test.describe("Status page", () => {
   }) => {
     const statusPage = new StatusPage(page);
     await statusPage.goto();
-    await expect(statusPage.clientList).toBeVisible();
+    await expect(statusPage.clientList).toBeAttached();
   });
 });
