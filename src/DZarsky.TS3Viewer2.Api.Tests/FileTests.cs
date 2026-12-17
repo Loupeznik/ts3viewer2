@@ -47,6 +47,25 @@ public sealed class FileTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Concurrent_uploads_cannot_exceed_the_storage_quota()
+    {
+        const long quotaBytes = 2048L * 1024 * 1024;
+        const int uploadBytes = 64 * 1024;
+
+        await using (var filler = new FileStream(Path.Combine(Factory.FilesDirectory, "filler.mp3"), FileMode.CreateNew))
+        {
+            filler.SetLength(quotaBytes - uploadBytes - 1024);
+        }
+
+        var content = Mp3Bytes().Concat(new byte[uploadBytes - Mp3Bytes().Length]).ToArray();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(i => Upload(($"song{i}.mp3", content))));
+
+        Assert.Single(results.SelectMany(x => x.Successful));
+        Assert.Equal(3, results.Sum(x => x.Failed.Count));
+    }
+
+    [Fact]
     public async Task Listing_files_does_not_expose_server_paths()
     {
         await File.WriteAllBytesAsync(Path.Combine(Factory.FilesDirectory, "song.mp3"), Mp3Bytes(), Token);

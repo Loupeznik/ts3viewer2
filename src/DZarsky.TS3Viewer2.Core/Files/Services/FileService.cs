@@ -17,6 +17,8 @@ public sealed partial class FileService : IFileService
     private const string InvalidNewFileNameMessage =
         "The new name must be a plain file name with an allowed audio extension, e.g. song.mp3";
 
+    private static readonly SemaphoreSlim UploadLock = new(1, 1);
+
     private readonly FileConfig _fileConfig;
     private readonly ILogger _logger;
 
@@ -37,6 +39,20 @@ public sealed partial class FileService : IFileService
             return result.ToApiResult(false, ReasonCodes.NullArgumentException, nameof(files));
         }
 
+        await UploadLock.WaitAsync();
+
+        try
+        {
+            return await StoreFiles(files, result);
+        }
+        finally
+        {
+            UploadLock.Release();
+        }
+    }
+
+    private async Task<ApiResult<AddFilesResultDto>> StoreFiles(IReadOnlyCollection<UploadedFile> files, AddFilesResultDto result)
+    {
         Directory.CreateDirectory(BasePath);
 
         var usedBytes = new DirectoryInfo(BasePath).EnumerateFiles().Sum(x => x.Length);
