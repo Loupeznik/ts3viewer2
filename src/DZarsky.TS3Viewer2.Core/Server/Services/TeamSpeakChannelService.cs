@@ -1,9 +1,10 @@
-﻿using DZarsky.TS3Viewer2.Core.Infrastructure.TeamSpeak;
+using DZarsky.TS3Viewer2.Core.Infrastructure.TeamSpeak;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.Extensions;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
 using DZarsky.TS3Viewer2.Domain.Server.Dto;
 using DZarsky.TS3Viewer2.Domain.Server.Mappings;
 using DZarsky.TS3Viewer2.Domain.Server.Services;
+using Microsoft.Extensions.Caching.Memory;
 using Serilog;
 using TeamSpeak3QueryApi.Net;
 using TeamSpeak3QueryApi.Net.Specialized;
@@ -12,12 +13,17 @@ namespace DZarsky.TS3Viewer2.Core.Server.Services;
 
 public sealed class TeamSpeakChannelService : ITeamSpeakChannelService
 {
+    private const string ChannelsCacheKey = "ts3:channels";
+    private static readonly TimeSpan ChannelsCacheDuration = TimeSpan.FromSeconds(5);
+
     private readonly TeamSpeakConnection _connection;
+    private readonly IMemoryCache _cache;
     private readonly ILogger _logger;
 
-    public TeamSpeakChannelService(TeamSpeakConnection connection, ILogger logger)
+    public TeamSpeakChannelService(TeamSpeakConnection connection, IMemoryCache cache, ILogger logger)
     {
         _connection = connection;
+        _cache = cache;
         _logger = logger;
     }
 
@@ -25,7 +31,29 @@ public sealed class TeamSpeakChannelService : ITeamSpeakChannelService
     {
         try
         {
-            await _connection.Execute(client => client.SendMessage(message.Message, MessageTarget.Channel, id));
+            // Channel messages always go to the query client's current channel, so it briefly joins the target channel.
+            await _connection.Execute(async client =>
+            {
+                var self = await client.WhoAmI();
+                var originalChannelId = self.ChannelId;
+
+                if (originalChannelId == id)
+                {
+                    await client.SendMessage(message.Message, MessageTarget.Channel, id);
+                    return;
+                }
+
+                await client.MoveClient(self.ClientId, id);
+
+                try
+                {
+                    await client.SendMessage(message.Message, MessageTarget.Channel, id);
+                }
+                finally
+                {
+                    await client.MoveClient(self.ClientId, originalChannelId);
+                }
+            });
 
             return ApiResultExtensions.ToApiResult();
         }
@@ -45,9 +73,13 @@ public sealed class TeamSpeakChannelService : ITeamSpeakChannelService
     {
         try
         {
-            var channels = await _connection.Execute(client => client.GetChannels());
+            var channels = await _cache.GetOrCreateAsync(ChannelsCacheKey, async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = ChannelsCacheDuration;
+                return (await _connection.Execute(client => client.GetChannels())).Select(x => x.ToDto()).ToList();
+            });
 
-            return channels.Select(x => x.ToDto()).ToList().ToApiResult();
+            return channels!.ToApiResult();
         }
         catch (Exception ex)
         {

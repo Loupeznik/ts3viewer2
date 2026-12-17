@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using DZarsky.TS3Viewer2.Domain.Files.Configuration;
@@ -36,8 +36,18 @@ public sealed partial class FileService : IFileService
 
         Directory.CreateDirectory(BasePath);
 
+        var usedBytes = new DirectoryInfo(BasePath).EnumerateFiles().Sum(x => x.Length);
+        var quotaBytes = _fileConfig.MaxTotalSizeMb * 1024 * 1024;
+
         foreach (var file in files)
         {
+            if (usedBytes + file.Content.Length > quotaBytes)
+            {
+                _logger.Warning("Upload of {FileName} rejected, the files directory reached its quota", file.FileName);
+                result.Failed.Add(file.FileName);
+                continue;
+            }
+
             var fileName = ConvertFileName(file.FileName);
 
             if (!TryGetFilePath(fileName, out var filePath) ||
@@ -48,16 +58,28 @@ public sealed partial class FileService : IFileService
                 continue;
             }
 
+            var created = false;
+
             try
             {
-                await using var stream = new FileStream(filePath, FileMode.CreateNew);
-                await file.Content.CopyToAsync(stream);
+                await using (var stream = new FileStream(filePath, FileMode.CreateNew))
+                {
+                    created = true;
+                    await file.Content.CopyToAsync(stream);
+                }
+
+                usedBytes += file.Content.Length;
                 result.Successful.Add(fileName);
             }
-            catch (IOException ex)
+            catch (Exception ex)
             {
                 _logger.Warning(ex, "Could not store uploaded file {FileName}", fileName);
                 result.Failed.Add(file.FileName);
+
+                if (created)
+                {
+                    File.Delete(filePath);
+                }
             }
         }
 
@@ -90,8 +112,13 @@ public sealed partial class FileService : IFileService
 
     public ApiResult RenameFile(string? fullFileName, string? newFileName)
     {
+        if (string.IsNullOrWhiteSpace(newFileName) || newFileName != Path.GetFileName(newFileName))
+        {
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, nameof(newFileName));
+        }
+
         if (!TryGetFilePath(fullFileName, out var filePath) ||
-            !TryGetFilePath(newFileName, out var newFilePath) ||
+            !TryGetFilePath(ConvertFileName(newFileName), out var newFilePath) ||
             !FileConstants.AllowedExtensions.Contains(Path.GetExtension(newFilePath)))
         {
             return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, nameof(newFileName));

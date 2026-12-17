@@ -26,7 +26,7 @@ public class ClientController : ApiControllerBase
     [Authorize(Policy = EndpointPolicyConstants.UserAuthorizationPolicy)]
     [Authorize(Policy = EndpointPolicyConstants.ClientAdminPolicy)]
     public async Task<ActionResult> KickClient(int id) =>
-        ApiResultToActionResult(await _clientService.KickClient(id));
+        ApiResultToActionResult(await _clientService.KickClient(id, Caller.IsSuperAdmin));
 
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -35,7 +35,7 @@ public class ClientController : ApiControllerBase
     [Authorize(Policy = EndpointPolicyConstants.UserAuthorizationPolicy)]
     [Authorize(Policy = EndpointPolicyConstants.ClientAdminPolicy)]
     public async Task<ActionResult> BanClient(int id, [FromBody] BanClientDto banInfo) =>
-        ApiResultToActionResult(await _clientService.BanClient(id, banInfo));
+        ApiResultToActionResult(await _clientService.BanClient(id, banInfo, Caller.IsSuperAdmin));
 
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

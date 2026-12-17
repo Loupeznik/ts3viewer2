@@ -88,15 +88,20 @@ public sealed class FileTests : ApiTestBase
     }
 
     [Fact]
-    public async Task Deleting_a_missing_file_returns_404_and_traversal_returns_400()
+    public async Task Deleting_a_missing_file_returns_404_and_traversal_never_deletes_anything()
     {
         var client = await Factory.CreateUserClient("dj", Permission.AudioBotAdmin);
 
         var missing = await client.DeleteAsync("/api/v1/files/missing.mp3", Token);
-        var traversal = await client.DeleteAsync("/api/v1/files/..", Token);
+        var traversal = await client.DeleteAsync("/api/v1/files/%2E%2E", Token);
+        var encodedSlash = await client.DeleteAsync("/api/v1/files/..%2Ftest.db", Token);
 
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        // Kestrel normalises an encoded ".." segment away and keeps "%2F" encoded, so neither request can leave
+        // the files directory: the first never matches the route, the second is treated as a literal file name.
         Assert.NotEqual(HttpStatusCode.OK, traversal.StatusCode);
+        Assert.NotEqual(HttpStatusCode.OK, encodedSlash.StatusCode);
+        Assert.True(File.Exists(Path.Combine(Factory.FilesDirectory, "..", "test.db")));
     }
 
     private async Task<AddFilesResultDto> Upload(params (string Name, byte[] Content)[] files)

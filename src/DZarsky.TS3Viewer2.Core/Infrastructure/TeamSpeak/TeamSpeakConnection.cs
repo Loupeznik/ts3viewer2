@@ -1,5 +1,6 @@
 using DZarsky.TS3Viewer2.Domain.Server.Models;
 using Serilog;
+using TeamSpeak3QueryApi.Net;
 using TeamSpeak3QueryApi.Net.Specialized;
 
 namespace DZarsky.TS3Viewer2.Core.Infrastructure.TeamSpeak;
@@ -11,11 +12,14 @@ namespace DZarsky.TS3Viewer2.Core.Infrastructure.TeamSpeak;
 public sealed class TeamSpeakConnection : IDisposable
 {
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan QueueTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan ReconnectBackoff = TimeSpan.FromSeconds(5);
 
     private readonly ServerInstance _config;
     private readonly ILogger _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private TeamSpeakClient? _client;
+    private DateTimeOffset _nextConnectAttempt = DateTimeOffset.MinValue;
 
     public TeamSpeakConnection(ServerInstance config, ILogger logger)
     {
@@ -25,17 +29,26 @@ public sealed class TeamSpeakConnection : IDisposable
 
     public async Task<T> Execute<T>(Func<TeamSpeakClient, Task<T>> command, CancellationToken cancellationToken = default)
     {
-        await _lock.WaitAsync(cancellationToken);
+        if (!await _lock.WaitAsync(QueueTimeout, cancellationToken))
+        {
+            throw new TimeoutException("Timed out waiting for the TeamSpeak query connection");
+        }
 
         try
         {
-            var client = await GetConnectedClient(cancellationToken);
+            var client = await GetConnectedClient();
 
-            return await command(client).WaitAsync(CommandTimeout, cancellationToken);
+            return await command(client).WaitAsync(CommandTimeout);
         }
-        catch (TimeoutException)
+        catch (QueryException)
         {
-            _logger.Warning("TeamSpeak query command timed out, the connection will be re-established");
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Anything but a regular query error may leave a response in flight or the socket dead. Dropping the
+            // connection guarantees the next command never reads a stale response.
+            _logger.Warning(ex, "TeamSpeak query connection failed, it will be re-established");
             ResetClient();
             throw;
         }
@@ -58,7 +71,7 @@ public sealed class TeamSpeakConnection : IDisposable
         _lock.Dispose();
     }
 
-    private async Task<TeamSpeakClient> GetConnectedClient(CancellationToken cancellationToken)
+    private async Task<TeamSpeakClient> GetConnectedClient()
     {
         if (_client is { Client.IsConnected: true })
         {
@@ -67,17 +80,23 @@ public sealed class TeamSpeakConnection : IDisposable
 
         ResetClient();
 
+        if (DateTimeOffset.UtcNow < _nextConnectAttempt)
+        {
+            throw new InvalidOperationException("TeamSpeak server is unreachable, retrying shortly");
+        }
+
         var client = new TeamSpeakClient(_config.Host, _config.Port);
 
         try
         {
-            await client.Connect().WaitAsync(CommandTimeout, cancellationToken);
-            await client.Login(_config.Login, _config.Token).WaitAsync(CommandTimeout, cancellationToken);
-            await client.UseServer(_config.ServerId).WaitAsync(CommandTimeout, cancellationToken);
+            await client.Connect().WaitAsync(CommandTimeout);
+            await client.Login(_config.Login, _config.Token).WaitAsync(CommandTimeout);
+            await client.UseServer(_config.ServerId).WaitAsync(CommandTimeout);
         }
         catch
         {
             client.Dispose();
+            _nextConnectAttempt = DateTimeOffset.UtcNow + ReconnectBackoff;
             throw;
         }
 

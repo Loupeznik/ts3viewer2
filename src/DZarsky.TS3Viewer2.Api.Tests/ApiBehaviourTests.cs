@@ -77,7 +77,7 @@ public sealed class ApiBehaviourTests : ApiTestBase
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Only_SuperAdmins_may_assign_the_TeamSpeak_admin_group(bool isSuperAdmin)
+    public async Task Group_changes_pass_whether_the_caller_is_a_SuperAdmin(bool isSuperAdmin)
     {
         var client = await Factory.CreateUserClient("mod", isSuperAdmin ? [Permission.SuperAdmin] : [Permission.ClientAdmin]);
 

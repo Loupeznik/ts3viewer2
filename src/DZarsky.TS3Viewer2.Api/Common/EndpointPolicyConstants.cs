@@ -8,7 +8,6 @@ internal static class EndpointPolicyConstants
     internal const string AppAuthorizationPolicy = nameof(ApiRole.App);
     internal const string UserAuthorizationPolicy = nameof(ApiRole.User);
 
-    internal const string SuperAdminPolicy = nameof(Permission.SuperAdmin);
     internal const string AudioBotAdminPolicy = nameof(Permission.AudioBotAdmin);
     internal const string ServerAdminPolicy = nameof(Permission.ServerAdmin);
     internal const string ChannelAdminPolicy = nameof(Permission.ChannelAdmin);

@@ -118,8 +118,12 @@ Besides the TeamSpeak, AudioBot, Files, Sentry and connection string sections, `
 | Key | Default | Purpose |
 | --- | --- | --- |
 | `TeamSpeakServer:AdminGroupName` | `Server Admin` | Members of this TeamSpeak group become SuperAdmin when they register |
+| `TeamSpeakServer:AssignableGroupIds` | `[]` | Server groups non-SuperAdmins may assign or remove; empty means every regular group except the admin group |
+| `Files:MaxTotalSizeMb` | `2048` | Uploads are rejected once the files directory holds this much |
 | `Security:EnforceHttps` | `true` | Enables HSTS and HTTPS redirection. Set to `false` when nothing in front of the API terminates TLS |
 | `Security:KnownProxies` | `[]` | IP addresses of reverse proxies whose `X-Forwarded-*` headers are trusted (loopback is always trusted) |
+| `Security:KnownNetworks` | `[]` | CIDR ranges of trusted reverse proxies, e.g. `172.18.0.0/16` for a Docker ingress. Without a trusted proxy, every client shares the proxy's rate limit |
+| `Security:RateLimits:RequestsPerMinute` | `600` | All requests per client IP and minute |
 | `Security:RateLimits:AuthPerMinute` | `10` | Logins per client IP and minute |
 | `Security:RateLimits:RegistrationPer10Minutes` | `5` | Registration requests per client IP and 10 minutes |
 | `Security:RateLimits:UploadPerMinute` | `10` | Uploads per client IP and minute |
@@ -130,6 +134,8 @@ Besides the TeamSpeak, AudioBot, Files, Sentry and connection string sections, `
 - Members of the `AdminGroupName` group become SuperAdmin. Everybody else starts without permissions until an API user admin grants them.
 - API user admins can only grant or revoke permissions they hold themselves. Only a SuperAdmin can grant SuperAdmin, manage SuperAdmins or manage the `react-app` application user.
 - Permissions and the active flag are re-read on every request, so changes apply immediately to existing tokens.
+- Members of the TeamSpeak admin group can only be kicked or banned, and their API accounts only managed, by a SuperAdmin. If the TeamSpeak server cannot be asked, these operations fail with `502` instead of guessing.
+- Five wrong registration codes block registration for that unique ID for an hour.
 
 ### Upgrading from earlier versions
 
@@ -139,6 +145,8 @@ Besides the TeamSpeak, AudioBot, Files, Sentry and connection string sections, `
 - Self-registration requires the verification code (`POST /api/v1/users/registration/code` first).
 - The OpenAPI document moved from Swashbuckle (`/swagger/v1/swagger.json`) to `/openapi/v1.json` and is only served in the Development environment.
 - Uploads accept `.mp3`, `.m4a`, `.ogg`, `.oga`, `.opus`, `.wav` and `.flac` files up to 30 MB, at most 10 per request.
+- The AudioBot only plays `http(s)` links and plain file names of uploaded songs.
+- The API Docker image runs as a non-root user and stores the database and files under `/app/data`. Existing volumes need `chown -R 1654:1654`.
 
 ## Hosting
 

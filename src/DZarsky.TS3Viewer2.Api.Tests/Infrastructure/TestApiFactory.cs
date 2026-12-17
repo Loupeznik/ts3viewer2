@@ -31,6 +31,18 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
     public const string AppSecret = "test-app-secret";
 
     private readonly string _workDirectory = Path.Combine(Path.GetTempPath(), "ts3viewer2-tests", Guid.NewGuid().ToString("N"));
+    private readonly IReadOnlyDictionary<string, string> _settings;
+
+    public TestApiFactory(IReadOnlyDictionary<string, string>? settings = null)
+    {
+        _settings = settings ?? new Dictionary<string, string>();
+        SigningKey = CreateJsonWebKey();
+    }
+
+    /// <summary>
+    /// The base64 encoded private JWK the API signs and validates tokens with
+    /// </summary>
+    public string SigningKey { get; }
 
     public ITeamSpeakClientService ClientService { get; } = Substitute.For<ITeamSpeakClientService>();
 
@@ -51,11 +63,18 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Files:BasePath", FilesDirectory);
         builder.UseSetting("Security:Jwt:Issuer", Issuer);
         builder.UseSetting("Security:Jwt:Audience:0", Audience);
-        builder.UseSetting("Security:Jwt:Key", CreateJsonWebKey());
+        builder.UseSetting("Security:Jwt:Key", SigningKey);
         builder.UseSetting("Security:Jwt:Expiration", "1");
         builder.UseSetting("Security:EnforceHttps", "false");
         builder.UseSetting("TeamSpeakServer:Host", "127.0.0.1");
         builder.UseSetting("TeamSpeakServer:Port", "10011");
+        builder.UseSetting("Security:RateLimits:AuthPerMinute", "10000");
+        builder.UseSetting("Security:RateLimits:RegistrationPer10Minutes", "10000");
+
+        foreach (var (key, value) in _settings)
+        {
+            builder.UseSetting(key, value);
+        }
 
         builder.ConfigureTestServices(services =>
         {
@@ -103,6 +122,14 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
         var context = scope.ServiceProvider.GetRequiredService<DataContext>();
 
         return await context.Users.Include(x => x.Roles).AsNoTracking().FirstOrDefaultAsync(x => x.Login == login);
+    }
+
+    public async Task DeleteUser(string login)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<DataContext>();
+
+        await context.Users.Where(x => x.Login == login).ExecuteDeleteAsync();
     }
 
     public string CreateToken(string login, string role, params Permission[] permissions) =>

@@ -1,4 +1,4 @@
-﻿namespace DZarsky.TS3Viewer2.Domain.Infrastructure.General;
+namespace DZarsky.TS3Viewer2.Domain.Infrastructure.General;
 
 public static class ReasonCodes
 {
@@ -14,7 +14,6 @@ public static class ReasonCodes
 
     public const string TooManyRequests = nameof(TooManyRequests);
 
-    public const string NoContent = nameof(NoContent);
 
     /// <summary>
     /// Indicates errors when calling external services

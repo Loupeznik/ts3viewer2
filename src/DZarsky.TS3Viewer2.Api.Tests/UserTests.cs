@@ -100,11 +100,42 @@ public sealed partial class UserTests : ApiTestBase
     {
         var code = await RequestCode(TeamSpeakUid);
         (await Register(TeamSpeakUid, code)).EnsureSuccessStatusCode();
+        await Factory.DeleteUser(TeamSpeakUid);
 
-        var secondUid = TeamSpeakUid + "2";
-        var reused = await Register(secondUid, code);
+        var reused = await Register(TeamSpeakUid, code);
 
         Assert.Equal(HttpStatusCode.BadRequest, reused.StatusCode);
+        Assert.Null(await Factory.FindUser(TeamSpeakUid));
+    }
+
+    [Fact]
+    public async Task Five_wrong_codes_lock_the_registration_even_for_the_correct_code()
+    {
+        var code = await RequestCode(TeamSpeakUid);
+
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await Register(TeamSpeakUid, "999999" == code ? "999998" : "999999")).StatusCode);
+        }
+
+        var withCorrectCode = await Register(TeamSpeakUid, code);
+        var newCodeRequest = await Factory.CreateAppClient()
+            .PostAsJsonAsync("/api/v1/users/registration/code", new { login = TeamSpeakUid }, Token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, withCorrectCode.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, newCodeRequest.StatusCode);
+    }
+
+    [Fact]
+    public async Task Registration_fails_safely_when_the_TeamSpeak_admin_status_is_unknown()
+    {
+        Factory.ClientService.IsServerAdmin(TeamSpeakUid).Returns((bool?)null);
+        var code = await RequestCode(TeamSpeakUid);
+
+        var response = await Register(TeamSpeakUid, code);
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Null(await Factory.FindUser(TeamSpeakUid));
     }
 
     [Fact]
@@ -222,6 +253,48 @@ public sealed partial class UserTests : ApiTestBase
         Assert.Equal(HttpStatusCode.Forbidden, update.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, deleteSuperAdmin.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, deleteApp.StatusCode);
+    }
+
+    [Fact]
+    public async Task ApiUserAdmin_cannot_deactivate_or_delete_users_with_permissions_it_lacks()
+    {
+        var target = await Factory.CreateUser("server-admin", permissions: Permission.ServerAdmin);
+        var client = await Factory.CreateUserClient("user-admin", Permission.ApiUserAdmin);
+
+        var deactivate = await client.PutAsJsonAsync($"/api/v1/users/{target.Id}",
+            new UserInfoDto { IsActive = false, Roles = [new UserRoleDto { Permission = Permission.ServerAdmin }] }, Token);
+        var delete = await client.DeleteAsync($"/api/v1/users/{target.Id}", Token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, deactivate.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, delete.StatusCode);
+        Assert.True((await Factory.FindUser("server-admin"))!.IsActive);
+    }
+
+    [Fact]
+    public async Task Only_a_SuperAdmin_can_manage_the_account_of_a_TeamSpeak_server_admin()
+    {
+        var target = await Factory.CreateUser(TeamSpeakUid);
+        Factory.ClientService.IsServerAdmin(TeamSpeakUid).Returns(true);
+        var userAdmin = await Factory.CreateUserClient("user-admin", Permission.ApiUserAdmin);
+        var superAdmin = await Factory.CreateUserClient("super", Permission.SuperAdmin);
+        var update = new UserInfoDto { IsActive = true, Roles = [new UserRoleDto { Permission = Permission.SuperAdmin }] };
+
+        var byUserAdmin = await userAdmin.PutAsJsonAsync($"/api/v1/users/{target.Id}", update, Token);
+        var bySuperAdmin = await superAdmin.PutAsJsonAsync($"/api/v1/users/{target.Id}", update, Token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, byUserAdmin.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, bySuperAdmin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Passwords_longer_than_72_bytes_are_rejected()
+    {
+        var client = await Factory.CreateUserClient("super", Permission.SuperAdmin);
+
+        var response = await client.PostAsJsonAsync("/api/v1/users",
+            new UserDto { Login = "long-password", Secret = new string('ř', 40) }, Token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

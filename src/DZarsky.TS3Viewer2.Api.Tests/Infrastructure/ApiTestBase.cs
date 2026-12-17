@@ -26,8 +26,8 @@ public abstract class ApiTestBase : IAsyncLifetime
     private void StubExternalServices()
     {
         Factory.ClientService.GetClients(Arg.Any<bool?>()).Returns(new List<ClientDto>().ToApiResult());
-        Factory.ClientService.KickClient(Arg.Any<int>()).Returns(ApiResultExtensions.ToApiResult());
-        Factory.ClientService.BanClient(Arg.Any<int>(), Arg.Any<BanClientDto>()).Returns(ApiResultExtensions.ToApiResult());
+        Factory.ClientService.KickClient(Arg.Any<int>(), Arg.Any<bool>()).Returns(ApiResultExtensions.ToApiResult());
+        Factory.ClientService.BanClient(Arg.Any<int>(), Arg.Any<BanClientDto>(), Arg.Any<bool>()).Returns(ApiResultExtensions.ToApiResult());
         Factory.ClientService.PokeClient(Arg.Any<int>(), Arg.Any<PokeDto>()).Returns(ApiResultExtensions.ToApiResult());
         Factory.ClientService
             .UpdateClientServerGroup(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<UpdatePermissionAction>(), Arg.Any<bool>())

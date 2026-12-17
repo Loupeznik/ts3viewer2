@@ -10,6 +10,7 @@ public static class FileConstants
     {
         "audio/mpeg",
         "audio/mp4",
+        "audio/x-m4a",
         "audio/ogg",
         "audio/vorbis",
         "audio/vnd.wav",

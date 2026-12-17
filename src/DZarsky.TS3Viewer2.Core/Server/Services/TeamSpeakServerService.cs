@@ -1,10 +1,11 @@
-﻿using DZarsky.TS3Viewer2.Core.Infrastructure.TeamSpeak;
+using DZarsky.TS3Viewer2.Core.Infrastructure.TeamSpeak;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.Extensions;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
 using DZarsky.TS3Viewer2.Domain.Server.Dto;
 using DZarsky.TS3Viewer2.Domain.Server.Mappings;
 using DZarsky.TS3Viewer2.Domain.Server.Models;
 using DZarsky.TS3Viewer2.Domain.Server.Services;
+using Microsoft.Extensions.Caching.Memory;
 using Serilog;
 using TeamSpeak3QueryApi.Net.Specialized;
 
@@ -12,14 +13,19 @@ namespace DZarsky.TS3Viewer2.Core.Server.Services;
 
 public sealed class TeamSpeakServerService : ITeamSpeakServerService
 {
+    private const string ServerInfoCacheKey = "ts3:server-info";
+    private static readonly TimeSpan ServerInfoCacheDuration = TimeSpan.FromSeconds(5);
+
     private readonly TeamSpeakConnection _connection;
     private readonly ServerInstance _serverInstance;
+    private readonly IMemoryCache _cache;
     private readonly ILogger _logger;
 
-    public TeamSpeakServerService(TeamSpeakConnection connection, ServerInstance serverInstance, ILogger logger)
+    public TeamSpeakServerService(TeamSpeakConnection connection, ServerInstance serverInstance, IMemoryCache cache, ILogger logger)
     {
         _connection = connection;
         _serverInstance = serverInstance;
+        _cache = cache;
         _logger = logger;
     }
 
@@ -42,12 +48,16 @@ public sealed class TeamSpeakServerService : ITeamSpeakServerService
     {
         try
         {
-            var server = (await _connection.Execute(client => client.GetServers()))
-                .FirstOrDefault(x => x.Id == _serverInstance.ServerId);
+            var server = await _cache.GetOrCreateAsync(ServerInfoCacheKey, async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = ServerInfoCacheDuration;
+                return (await _connection.Execute(client => client.GetServers()))
+                    .FirstOrDefault(x => x.Id == _serverInstance.ServerId)?.ToDto();
+            });
 
             return server is null
                 ? new ServerInfoDto().ToApiResult(false, ReasonCodes.NotFound)
-                : server.ToDto().ToApiResult();
+                : server.ToApiResult();
         }
         catch (Exception ex)
         {

@@ -1,4 +1,4 @@
-﻿using DZarsky.TS3Viewer2.Core.Infrastructure.TeamSpeak;
+using DZarsky.TS3Viewer2.Core.Infrastructure.TeamSpeak;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.Extensions;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
 using DZarsky.TS3Viewer2.Domain.Server.Dto;
@@ -54,43 +54,47 @@ public sealed class TeamSpeakClientService : ITeamSpeakClientService
         }
     }
 
-    public Task<ApiResult> KickClient(int id) =>
-        ExecuteClientCommand(id, "kick", client => client.KickClient(id, KickOrigin.Server));
+    public Task<ApiResult> KickClient(int id, bool allowAdminTarget) =>
+        ExecuteClientCommand(id, "kick", allowAdminTarget, client => client.KickClient(id, KickOrigin.Server));
 
-    public Task<ApiResult> BanClient(int id, BanClientDto banInfo) =>
-        ExecuteClientCommand(id, "ban", client => client.BanClient(id, TimeSpan.FromSeconds(banInfo.Duration), banInfo.Reason));
+    public Task<ApiResult> BanClient(int id, BanClientDto banInfo, bool allowAdminTarget) =>
+        ExecuteClientCommand(id, "ban", allowAdminTarget,
+            client => client.BanClient(id, TimeSpan.FromSeconds(banInfo.Duration), banInfo.Reason));
 
     public Task<ApiResult> PokeClient(int id, PokeDto pokeInfo) =>
-        ExecuteClientCommand(id, "poke", client => client.PokeClient(id, pokeInfo.Message));
+        ExecuteClientCommand(id, "poke", true, client => client.PokeClient(id, pokeInfo.Message));
 
-    public async Task<bool> IsServerAdmin(string teamspeakId)
+    public async Task<bool?> IsServerAdmin(string teamspeakId)
     {
         try
         {
-            return await _connection.Execute(async client =>
+            return await _connection.Execute<bool?>(async client =>
             {
-                var groupId = (await client.GetServerGroups())
-                    .FirstOrDefault(x => x.Name == _serverInstance.AdminGroupName && x.ServerGroupType == ServerGroupType.NormalGroup)?.Id;
+                var groupId = await GetAdminGroupId(client);
 
                 if (groupId is null)
                 {
-                    _logger.Warning("Server group {GroupName} not found", _serverInstance.AdminGroupName);
                     return false;
                 }
 
-                var databaseId = (await client.DatabaseIdFromClientUid(teamspeakId)).ClientDatabaseId;
+                int databaseId;
+
+                try
+                {
+                    databaseId = (await client.DatabaseIdFromClientUid(teamspeakId)).ClientDatabaseId;
+                }
+                catch (QueryException)
+                {
+                    return false;
+                }
 
                 return (await client.GetServerGroupClientList(groupId.Value)).Any(x => x.ClientDatabaseId == databaseId);
             });
         }
-        catch (QueryException)
-        {
-            return false;
-        }
         catch (Exception ex)
         {
             _logger.Error(ex, "Could not determine whether client {TeamSpeakId} is a server admin", teamspeakId);
-            return false;
+            return null;
         }
     }
 
@@ -117,7 +121,7 @@ public sealed class TeamSpeakClientService : ITeamSpeakClientService
         }
     }
 
-    public async Task<ApiResult> UpdateClientServerGroup(int clientDatabaseId, int serverGroupId, UpdatePermissionAction action, bool allowAdminGroup)
+    public async Task<ApiResult> UpdateClientServerGroup(int clientDatabaseId, int serverGroupId, UpdatePermissionAction action, bool isSuperAdmin)
     {
         try
         {
@@ -130,7 +134,11 @@ public sealed class TeamSpeakClientService : ITeamSpeakClientService
                     $"Server group {serverGroupId} was not found or is not assignable");
             }
 
-            if (!allowAdminGroup && group.Name == _serverInstance.AdminGroupName)
+            var isAssignable = _serverInstance.AssignableGroupIds.Count == 0
+                ? group.Name != _serverInstance.AdminGroupName
+                : _serverInstance.AssignableGroupIds.Contains(group.Id);
+
+            if (!isSuperAdmin && !isAssignable)
             {
                 return ApiResultExtensions.ToApiResult(false, ReasonCodes.Forbidden);
             }
@@ -183,11 +191,26 @@ public sealed class TeamSpeakClientService : ITeamSpeakClientService
             return clients;
         });
 
-    private async Task<ApiResult> ExecuteClientCommand(int id, string action, Func<TeamSpeakClient, Task> command)
+    private async Task<ApiResult> ExecuteClientCommand(int id, string action, bool allowAdminTarget, Func<TeamSpeakClient, Task> command)
     {
         try
         {
-            await _connection.Execute(command);
+            var executed = await _connection.Execute(async client =>
+            {
+                if (!allowAdminTarget && await IsAdminGroupMember(client, id))
+                {
+                    return false;
+                }
+
+                await command(client);
+                return true;
+            });
+
+            if (!executed)
+            {
+                return ApiResultExtensions.ToApiResult(false, ReasonCodes.Forbidden, "TeamSpeak server admins can only be targeted by a SuperAdmin");
+            }
+
             InvalidateClients();
 
             return ApiResultExtensions.ToApiResult();
@@ -206,6 +229,26 @@ public sealed class TeamSpeakClientService : ITeamSpeakClientService
             _logger.Error(ex, "Could not {Action} client {ClientId}", action, id);
             return ApiResultExtensions.ToApiResult(false, ReasonCodes.ExternalServerError);
         }
+    }
+
+    private async Task<int?> GetAdminGroupId(TeamSpeakClient client)
+    {
+        var groupId = (await client.GetServerGroups())
+            .FirstOrDefault(x => x.Name == _serverInstance.AdminGroupName && x.ServerGroupType == ServerGroupType.NormalGroup)?.Id;
+
+        if (groupId is null)
+        {
+            _logger.Warning("Server group {GroupName} not found", _serverInstance.AdminGroupName);
+        }
+
+        return groupId;
+    }
+
+    private async Task<bool> IsAdminGroupMember(TeamSpeakClient client, int clientId)
+    {
+        var groupId = await GetAdminGroupId(client);
+
+        return groupId is not null && (await client.GetClientInfo(clientId)).ServerGroupIds.Contains(groupId.Value);
     }
 
     private void InvalidateClients()

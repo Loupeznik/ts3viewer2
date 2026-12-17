@@ -131,6 +131,8 @@ var rateLimits = builder.Configuration.GetSection("Security:RateLimits");
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        FixedWindowPerClient(context, rateLimits.GetValue("RequestsPerMinute", 600), TimeSpan.FromMinutes(1)));
     options.AddPolicy(EndpointPolicyConstants.AuthRateLimitPolicy,
         context => FixedWindowPerClient(context, rateLimits.GetValue("AuthPerMinute", 10), TimeSpan.FromMinutes(1)));
     options.AddPolicy(EndpointPolicyConstants.RegistrationRateLimitPolicy,
@@ -146,6 +148,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     foreach (var proxy in builder.Configuration.GetSection("Security:KnownProxies").Get<string[]>() ?? [])
     {
         options.KnownProxies.Add(IPAddress.Parse(proxy));
+    }
+
+    foreach (var network in builder.Configuration.GetSection("Security:KnownNetworks").Get<string[]>() ?? [])
+    {
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
     }
 });
 
