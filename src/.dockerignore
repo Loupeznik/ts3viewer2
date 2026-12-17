@@ -23,3 +23,9 @@
 **/values.dev.yaml
 LICENSE
 README.md
+**/*.db
+**/logs
+**/playwright-report
+**/test-results
+**/*.Tests
+DZarsky.TS3Viewer2.Web

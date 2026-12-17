@@ -1,4 +1,6 @@
-﻿using DZarsky.TS3Viewer2.Domain.Users.Models;
+using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
+using DZarsky.TS3Viewer2.Api.Common;
+using DZarsky.TS3Viewer2.Domain.Users.Models;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 
@@ -8,8 +10,8 @@ internal static class PolicyConfigExtensions
 {
     public static void RegisterPolicies(this AuthorizationOptions options)
     {
-        options.AddPolicy(nameof(UserType.App), policy => policy.RequireClaim(ClaimTypes.Role, nameof(UserType.App), nameof(UserType.User)));
-        options.AddPolicy(nameof(UserType.User), policy => policy.RequireClaim(ClaimTypes.Role, nameof(UserType.User)));
+        options.AddPolicy(EndpointPolicyConstants.AppAuthorizationPolicy, policy => policy.RequireClaim(ClaimTypes.Role, ApiRole.App, ApiRole.User));
+        options.AddPolicy(EndpointPolicyConstants.UserAuthorizationPolicy, policy => policy.RequireClaim(ClaimTypes.Role, ApiRole.User));
         options.RegisterRolePolicies(Enum.GetNames<Permission>());
     }
 

@@ -1,15 +1,18 @@
-﻿using AutoMapper;
 using DZarsky.TS3Viewer2.Domain.Users.Dto;
 using DZarsky.TS3Viewer2.Domain.Users.Models;
 
 namespace DZarsky.TS3Viewer2.Domain.Users.Mappings;
 
-public sealed class UserMappings : Profile
+public static class UserMappings
 {
-    public UserMappings()
+    public static UserInfoDto ToInfoDto(this User user) => new()
     {
-        CreateMap<User, UserDto>().ReverseMap();
-        CreateMap<User, UserInfoDto>().ReverseMap();
-        CreateMap<UserRole, UserRoleDto>().ReverseMap();
-    }
+        Id = user.Id,
+        Login = user.Login,
+        Type = user.Type,
+        IsActive = user.IsActive,
+        Roles = user.Roles
+            .Select(role => new UserRoleDto { Id = role.Id, Permission = role.Permission })
+            .ToList()
+    };
 }

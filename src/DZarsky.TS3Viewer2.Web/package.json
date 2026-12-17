@@ -2,40 +2,41 @@
   "name": "ts3viewer2-web",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "dependencies": {
-    "@sentry/react": "^7.41.0",
-    "@sentry/tracing": "^7.41.0",
-    "@testing-library/jest-dom": "^6.5.0",
-    "@testing-library/react": "^16.0.0",
-    "@testing-library/user-event": "^14.0.0",
-    "@types/jest": "^27.5.2",
-    "@types/react": "^18.2.66",
-    "@types/node": "^22.12.0",
-    "@types/react-dom": "^18.0.10",
-    "axios": "^1.15.2",
-    "env-cmd": "^10.1.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-hot-toast": "^2.4.0",
-    "react-icons": "^4.7.1",
-    "react-router-dom": "^6.30.6",
-    "typescript": "5.0.4",
-    "validator": "^13.15.22",
-    "web-vitals": "^2.1.4"
+    "@hookform/resolvers": "^7.0.22",
+    "@sentry/react": "^11.27.0",
+    "@tanstack/react-query": "^5.108.7",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.94.0",
+    "next-themes": "^0.4.6",
+    "radix-ui": "^1.9.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "react-router": "^7.18.8",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
   },
   "scripts": {
     "start": "vite",
     "build": "tsc && vite build",
     "test": "vite preview",
+    "build:development": "env-cmd -f .env.development npm run build",
     "build:prod": "env-cmd -f .env.production npm run build",
     "build:test": "env-cmd -f .env.test npm run build",
-    "types:openapi": "openapi -i http://localhost:5274/swagger/v1/swagger.json -o src/api"
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
+    "types:openapi": "openapi-ts",
+    "lint": "biome check src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e && tsc -p e2e",
+    "lint:fix": "biome check --fix src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
+    "format": "biome format --write src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
+    "format:check": "biome format src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
+    "test:e2e": "playwright test --project=mocked",
+    "test:e2e:ui": "playwright test --project=mocked --ui",
+    "test:e2e:headed": "playwright test --project=mocked --headed",
+    "test:e2e:real": "E2E_TARGET=real playwright test --project=real --project=real-mobile",
+    "typecheck:e2e": "tsc -p e2e"
   },
   "browserslist": {
     "production": [
@@ -50,17 +51,34 @@
     ]
   },
   "devDependencies": {
-    "@types/validator": "^13.7.3",
-    "@vitejs/plugin-react": "^5.2.0",
-    "autoprefixer": "^10.4.7",
-    "flowbite": "^1.4.5",
-    "openapi-typescript": "^7.13.0",
-    "openapi-typescript-codegen": "^0.22.0",
-    "postcss": "^8.4.13",
-    "tailwindcss": "^3.0.24",
-    "vite": "^7.3.8",
-    "vite-plugin-pwa": "^1.2.0",
-    "vite-plugin-svgr": "^5.2.0",
-    "vite-tsconfig-paths": "^4.0.3"
+    "@biomejs/biome": "^2.6.11",
+    "@hey-api/openapi-ts": "0.99.0",
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-query-devtools": "^5.108.7",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "env-cmd": "^11.0.0",
+    "shadcn": "^4.24.1",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0",
+    "vite-plugin-svgr": "^5.2.0"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^14.0.9"
+    },
+    "cross-spawn": "^7.1.2",
+    "@hey-api/shared": {
+      "semver": "^7.8.6"
+    },
+    "@hey-api/json-schema-ref-parser": {
+      "js-yaml": "^4.3.3"
+    }
   }
 }

@@ -8,3 +8,8 @@ logs
 .vs
 
 *.db*
+.env
+
+.sisyphus/
+.omc/
+.env.bak

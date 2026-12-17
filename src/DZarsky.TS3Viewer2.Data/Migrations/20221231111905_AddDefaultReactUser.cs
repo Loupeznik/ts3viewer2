@@ -12,13 +12,13 @@ namespace DZarsky.TS3Viewer2.Data.Migrations
         {
             var secret = Guid.NewGuid().ToString();
 
-            migrationBuilder.Sql($"INSERT INTO Users (Login, Secret, Type) VALUES (\"react-app\", \"{secret}\", 0)");
+            migrationBuilder.Sql($"INSERT INTO Users (Login, Secret, Type) VALUES ('react-app', '{secret}', 0)");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("DELETE FROM Users WHERE Login = \"react-app\"");
+            migrationBuilder.Sql("DELETE FROM Users WHERE Login = 'react-app'");
         }
     }
 }

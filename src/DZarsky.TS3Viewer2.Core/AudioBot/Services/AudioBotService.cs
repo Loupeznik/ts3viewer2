@@ -1,6 +1,5 @@
 ﻿using System.Globalization;
 using DZarsky.TS3Viewer2.Core.AudioBot.Models;
-using DZarsky.TS3Viewer2.Core.Infrastructure.Net;
 using DZarsky.TS3Viewer2.Core.TS3AudioBot;
 using DZarsky.TS3Viewer2.Domain.AudioBot.Constants;
 using DZarsky.TS3Viewer2.Domain.AudioBot.Dto;
@@ -15,12 +14,14 @@ namespace DZarsky.TS3Viewer2.Core.AudioBot.Services;
 
 public sealed class AudioBotService : IAudioBotService
 {
-    private readonly AudioBotApiClientFactory _clientFactory;
+    private readonly HttpClient _httpClient;
+    private readonly Client _client;
     private readonly ILogger _logger;
 
-    public AudioBotService(AudioBotApiClientFactory apiClientFactory, ILogger logger)
+    public AudioBotService(HttpClient httpClient, ILogger logger)
     {
-        _clientFactory = apiClientFactory;
+        _httpClient = httpClient;
+        _client = new Client(httpClient) { BaseUrl = httpClient.BaseAddress?.ToString() ?? string.Empty };
         _logger = logger;
     }
 
@@ -28,165 +29,212 @@ public sealed class AudioBotService : IAudioBotService
     {
         try
         {
-            var result = await GetSong(_clientFactory.GetApiClient());
-
-            return ApiResultExtensions.ToApiResult(MapSongToDto(result));
+            return (await GetSong()).ToApiResult();
         }
-        catch (ApiException ex)
+        catch (Exception ex)
         {
-            if (!IsGetSongSuccess(ex.StatusCode))
-            {
-                ConstructAndLogErrorMessage(nameof(GetCurrentSong), ex);
-                return ApiResultExtensions.ToApiResult(new SongDto(), false, ReasonCodes.ExternalServerError, ex.Message);
-            }
-
-            return ApiResultExtensions.ToApiResult(new SongDto());
+            return SongError(nameof(GetCurrentSong), ex);
         }
     }
 
     public async Task<ApiResult<VolumeDto>> GetCurrentVolume()
     {
-        var volume = new VolumeDto();
-
-        var client = _clientFactory.GetHttpClient();
-        var response = await client.GetAsync(string.Concat(client.BaseAddress, "volume"));
-
-        if (response.IsSuccessStatusCode)
-        {
-            volume.Volume = JsonConvert.DeserializeObject<BaseValueResponse<float>>(await response.Content.ReadAsStringAsync())?.Value ?? 0;
-        }
-
-        return ApiResultExtensions.ToApiResult(volume);
-    }
-
-    public async Task<ApiResult> MoveBotToChannel(MoveBotDto channel)
-    {
-        var message = string.Empty;
-        
         try
         {
-            await _clientFactory.GetApiClient().BotMoveAsync(channel.ChannelId, channel.Password);
-            
-            return ApiResultExtensions.ToApiResult();
-        }
-        catch (ApiException ex)
-        {
-            if (ex.StatusCode is > 200 and < 300)
-            {
-                return ApiResultExtensions.ToApiResult();
-            }
+            using var response = await _httpClient.GetAsync(new Uri(_httpClient.BaseAddress!, "volume"));
+            response.EnsureSuccessStatusCode();
+
+            var volume = JsonConvert.DeserializeObject<BaseValueResponse<float>>(await response.Content.ReadAsStringAsync());
+
+            return new VolumeDto { Volume = volume?.Value ?? 0 }.ToApiResult();
         }
         catch (Exception ex)
         {
-            ConstructAndLogErrorMessage(nameof(MoveBotToChannel), ex);
-            message = ex.Message;
+            LogError(nameof(GetCurrentVolume), ex);
+            return new VolumeDto().ToApiResult(false, ReasonCodes.ExternalServerError);
         }
-        
-        return ApiResultExtensions.ToApiResult(false, ReasonCodes.ExternalServerError,
-            string.IsNullOrWhiteSpace(message) ? null : message);
-    }
-
-    public async Task<ApiResult<SongDto>> PausePlayback()
-    {
-        var client = _clientFactory.GetApiClient();
-
-        try
-        {
-            await client.PauseAsync();
-
-            return ApiResultExtensions.ToApiResult(MapSongToDto(await GetSong(client)));
-        }
-        catch (ApiException ex)
-        {
-            if (!IsGetSongSuccess(ex.StatusCode))
-            {
-                ConstructAndLogErrorMessage(nameof(PausePlayback), ex);
-                return ApiResultExtensions.ToApiResult(new SongDto(), false, ReasonCodes.ExternalServerError, ex.Message);
-            }
-        }
-
-        return ApiResultExtensions.ToApiResult(new SongDto());
-    }
-
-    public async Task<ApiResult<SongDto>> PlaySong(SongDto song)
-    {
-        var client = _clientFactory.GetApiClient();
-
-        try
-        {
-            var result = await client.Play___GetAsync(song.Link, new List<string>());
-
-            var resultObject = result != null
-                ? JsonConvert.DeserializeObject<AudioBotCommandResult>(Convert.ToString(result)!)
-                : null;
-
-            if (resultObject?.ErrorCode == 10)
-            {
-                return ApiResultExtensions.ToApiResult(new SongDto(), false, ReasonCodes.NotFound);
-            }
-        }
-        catch (ApiException ex)
-        {
-            if (!IsGetSongSuccess(ex.StatusCode))
-            {
-                ConstructAndLogErrorMessage(nameof(PlaySong), ex);
-                return ApiResultExtensions.ToApiResult(new SongDto(), false, ReasonCodes.ExternalServerError, ex.Message);
-            }
-
-            return ApiResultExtensions.ToApiResult(MapSongToDto(await GetSong(client)));
-        }
-
-        return ApiResultExtensions.ToApiResult(new SongDto());
     }
 
     public async Task<ApiResult<VolumeDto>> SetVolume(VolumeDto volume)
     {
         try
         {
-            await _clientFactory.GetApiClient().VolumeGetAsync(volume.Volume.ToString(CultureInfo.InvariantCulture));
+            await _client.VolumeGetAsync(volume.Volume.ToString(CultureInfo.InvariantCulture));
+
+            return volume.ToApiResult();
         }
         catch (Exception ex)
         {
-            ConstructAndLogErrorMessage(nameof(SetVolume), ex);
-            volume.Volume = 0;
+            LogError(nameof(SetVolume), ex);
+            return volume.ToApiResult(false, ReasonCodes.ExternalServerError);
+        }
+    }
+
+    public async Task<ApiResult<SongDto>> PlaySong(SongDto song)
+    {
+        if (!IsAllowedLink(song.Link))
+        {
+            return song.ToApiResult(false, ReasonCodes.InvalidArgument, "Only http(s) links and uploaded song names can be played");
         }
 
-        return ApiResultExtensions.ToApiResult(volume);
+        try
+        {
+            var result = await _client.Play___GetAsync(song.Link, new List<string>());
+            var commandError = ParseCommandResult(Convert.ToString(result));
+
+            if (commandError is not null)
+            {
+                return commandError;
+            }
+        }
+        catch (ApiException ex) when (ex.StatusCode == AudioBotConstants.NoContentStatusCode)
+        {
+        }
+        catch (ApiException ex) when (ex.StatusCode == AudioBotConstants.CommandErrorStatusCode)
+        {
+            return ParseCommandResult(ex.Response) ?? SongError(nameof(PlaySong), ex);
+        }
+        catch (Exception ex)
+        {
+            return SongError(nameof(PlaySong), ex);
+        }
+
+        return await GetCurrentSong();
+    }
+
+    public async Task<ApiResult<SongDto>> PausePlayback()
+    {
+        try
+        {
+            await _client.PauseAsync();
+        }
+        catch (ApiException ex) when (ex.StatusCode == AudioBotConstants.NoContentStatusCode)
+        {
+        }
+        catch (ApiException ex) when (ex.StatusCode == AudioBotConstants.CommandErrorStatusCode)
+        {
+            return ParseCommandResult(ex.Response) ?? SongError(nameof(PausePlayback), ex);
+        }
+        catch (Exception ex)
+        {
+            return SongError(nameof(PausePlayback), ex);
+        }
+
+        return await GetCurrentSong();
     }
 
     public async Task<ApiResult<SongDto>> StopPlayback()
     {
         try
         {
-            await _clientFactory.GetApiClient().StopAsync();
+            await _client.StopAsync();
         }
-        catch (ApiException ex)
+        catch (ApiException ex) when (ex.StatusCode == AudioBotConstants.NoContentStatusCode)
         {
-            if (IsGetSongSuccess(ex.StatusCode))
-            {
-                ConstructAndLogErrorMessage(nameof(StopPlayback), ex);
-                return ApiResultExtensions.ToApiResult(new SongDto(), false, ReasonCodes.ExternalServerError, ex.Message);
-
-            }
+        }
+        catch (ApiException ex) when (ex.StatusCode == AudioBotConstants.CommandErrorStatusCode)
+        {
+            return ParseCommandResult(ex.Response) ?? SongError(nameof(StopPlayback), ex);
+        }
+        catch (Exception ex)
+        {
+            return SongError(nameof(StopPlayback), ex);
         }
 
-        return ApiResultExtensions.ToApiResult(new SongDto());
+        return new SongDto().ToApiResult();
     }
 
-    private void ConstructAndLogErrorMessage(string action, Exception ex)
+    public async Task<ApiResult> MoveBotToChannel(MoveBotDto channel)
     {
-        _logger.Error($"Could not invoke {action}: {ex}", ex);
+        try
+        {
+            await _client.BotMoveAsync(channel.ChannelId, channel.Password ?? string.Empty);
+        }
+        catch (ApiException ex) when (ex.StatusCode is >= 200 and < 300)
+        {
+        }
+        catch (Exception ex)
+        {
+            LogError(nameof(MoveBotToChannel), ex);
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.ExternalServerError);
+        }
+
+        return ApiResultExtensions.ToApiResult();
     }
 
-    private static async Task<object> GetSong(Client client) => await client.SongAsync();
-
-    private static SongDto MapSongToDto(object song)
+    /// <summary>
+    /// The bot answers 204 or 422 when nothing is playing, which the generated client reports as an exception
+    /// </summary>
+    private async Task<SongDto> GetSong()
     {
-        var stringResult = Convert.ToString(song);
+        try
+        {
+            var song = Convert.ToString(await _client.SongAsync());
 
-        return string.IsNullOrWhiteSpace(stringResult) ? new SongDto() : JsonConvert.DeserializeObject<SongDto>(stringResult)!;
+            return string.IsNullOrWhiteSpace(song) ? new SongDto() : JsonConvert.DeserializeObject<SongDto>(song) ?? new SongDto();
+        }
+        catch (ApiException ex) when (AudioBotConstants.NothingPlayingStatusCodes.Contains(ex.StatusCode))
+        {
+            return new SongDto();
+        }
     }
 
-    private static bool IsGetSongSuccess(int statusCode) =>
-        AudioBotConstants.GetSongSuccessStatusCodes.Contains(statusCode);
+    private ApiResult<SongDto> SongError(string action, Exception ex)
+    {
+        LogError(action, ex);
+        return new SongDto().ToApiResult(false, ReasonCodes.ExternalServerError);
+    }
+
+    private void LogError(string action, Exception ex) => _logger.Error(ex, "AudioBot call {Action} failed", action);
+
+    /// <summary>
+    /// The bot reports command failures such as an unknown song in the response body
+    /// </summary>
+    private ApiResult<SongDto>? ParseCommandResult(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        AudioBotCommandResult? result;
+
+        try
+        {
+            result = JsonConvert.DeserializeObject<AudioBotCommandResult>(body);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (result is null || (result.ErrorCode == 0 && result.ErrorName is null))
+        {
+            return null;
+        }
+
+        _logger.Warning("AudioBot rejected the command: {ErrorName} {ErrorMessage}", result.ErrorName, result.ErrorMessage);
+
+        return result.ErrorCode == AudioBotConstants.SongNotFoundErrorCode
+            ? new SongDto().ToApiResult(false, ReasonCodes.NotFound, result.ErrorMessage)
+            : new SongDto().ToApiResult(false, ReasonCodes.InvalidArgument, result.ErrorMessage);
+    }
+
+    /// <summary>
+    /// Prevents using the bot to fetch arbitrary resources: only web links and plain file names of uploaded songs pass
+    /// </summary>
+    private static bool IsAllowedLink(string? link)
+    {
+        if (string.IsNullOrWhiteSpace(link))
+        {
+            return false;
+        }
+
+        if (Uri.TryCreate(link, UriKind.Absolute, out var uri))
+        {
+            return uri.Scheme is "http" or "https";
+        }
+
+        return link == Path.GetFileName(link) && !link.StartsWith('.') && link.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+    }
 }

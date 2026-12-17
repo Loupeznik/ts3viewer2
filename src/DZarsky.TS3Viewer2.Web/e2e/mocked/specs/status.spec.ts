@@ -1,0 +1,44 @@
+import { StatusPage } from "../../pages/status.page";
+import { expect, test } from "../test";
+
+const mockServerInfo = {
+  name: "Test Server",
+  status: "online",
+  clientsOnline: 1,
+  maxClients: 32,
+  queriesOnline: 0,
+  uptime: "1.02:03:04",
+};
+
+test.describe("Status page", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route(/\/api\/v1\/server\/info/, (route) => route.fulfill({ json: mockServerInfo }));
+    await page.route(/\/api\/v1\/server\/clients/, (route) => route.fulfill({ json: [] }));
+    await page.route(/\/api\/v1\/server\/channels/, (route) => route.fulfill({ json: [] }));
+  });
+
+  test("loads without crashing", async ({ page }) => {
+    const statusPage = new StatusPage(page);
+    await statusPage.goto();
+    await expect(page).toHaveURL(/\/status/);
+  });
+
+  test("shows skeleton or server name after navigation", async ({ page }) => {
+    const statusPage = new StatusPage(page);
+    await statusPage.goto();
+    const loadingOrLoaded = page.locator('[data-testid="server-name"], .animate-pulse');
+    await expect(loadingOrLoaded.first()).toBeVisible();
+  });
+
+  test("shows server name from mocked API response", async ({ page }) => {
+    const statusPage = new StatusPage(page);
+    await statusPage.goto();
+    await expect(statusPage.serverName).toContainText("Test Server");
+  });
+
+  test("shows client list with mocked empty channels and clients", async ({ page }) => {
+    const statusPage = new StatusPage(page);
+    await statusPage.goto();
+    await expect(statusPage.clientList).toBeAttached();
+  });
+});
