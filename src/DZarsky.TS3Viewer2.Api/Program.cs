@@ -12,6 +12,7 @@ using DZarsky.TS3Viewer2.Core.Users.Services;
 using DZarsky.TS3Viewer2.Data.Infrastructure;
 using DZarsky.TS3Viewer2.Data.Infrastructure.Extensions;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.Configuration;
+using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
 using DZarsky.TS3Viewer2.Domain.Users.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -31,6 +32,15 @@ var jwtConfig = builder.Configuration.GetSection("Security:Jwt").Get<JwtConfig>(
 if (jwtConfig is null || string.IsNullOrWhiteSpace(jwtConfig.Issuer) || string.IsNullOrWhiteSpace(jwtConfig.Key) || jwtConfig.Audience.Count == 0)
 {
     throw new InvalidOperationException("Security:Jwt Issuer, Audience and Key must be configured");
+}
+
+try
+{
+    new TokenProvider(jwtConfig).GenerateToken("startup-key-check", ApiRole.None, []);
+}
+catch (Exception ex)
+{
+    throw new InvalidOperationException("Security:Jwt:Key must be a base64 encoded RSA private key in JWK format", ex);
 }
 
 var loggerConfiguration = new LoggerConfiguration()
