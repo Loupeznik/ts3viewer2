@@ -28,20 +28,11 @@ var builder = WebApplication.CreateBuilder(args);
 const string allowedOriginsPolicy = "_allowedOriginsPolicy";
 
 var sentryConfig = builder.Configuration.GetSection("Sentry").Get<SentryConfig>();
-var jwtConfig = builder.Configuration.GetSection("Security:Jwt").Get<JwtConfig>();
+var jwtConfig = builder.Configuration.GetSection("Security:Jwt").Get<JwtConfig>() ?? new JwtConfig();
 
-if (jwtConfig is null || string.IsNullOrWhiteSpace(jwtConfig.Issuer) || string.IsNullOrWhiteSpace(jwtConfig.Key) || jwtConfig.Audience.Count == 0)
+if (!EF.IsDesignTime)
 {
-    throw new InvalidOperationException("Security:Jwt Issuer, Audience and Key must be configured");
-}
-
-try
-{
-    new TokenProvider(jwtConfig).GenerateToken("startup-key-check", ApiRole.None, []);
-}
-catch (Exception ex)
-{
-    throw new InvalidOperationException("Security:Jwt:Key must be a base64 encoded RSA private key in JWK format", ex);
+    ValidateJwtConfig(jwtConfig);
 }
 
 var loggerConfiguration = new LoggerConfiguration()
@@ -247,6 +238,23 @@ static async Task SyncPermissionsWithDatabase(TokenValidatedContext context)
     }
 
     identity.AddClaims(user.Roles.Select(role => new Claim(CustomClaims.Permissions, role.Permission.ToString())));
+}
+
+static void ValidateJwtConfig(JwtConfig jwtConfig)
+{
+    if (string.IsNullOrWhiteSpace(jwtConfig.Issuer) || string.IsNullOrWhiteSpace(jwtConfig.Key) || jwtConfig.Audience.Count == 0)
+    {
+        throw new InvalidOperationException("Security:Jwt Issuer, Audience and Key must be configured");
+    }
+
+    try
+    {
+        new TokenProvider(jwtConfig).GenerateToken("startup-key-check", ApiRole.None, []);
+    }
+    catch (Exception ex)
+    {
+        throw new InvalidOperationException("Security:Jwt:Key must be a base64 encoded RSA private key in JWK format", ex);
+    }
 }
 
 public partial class Program;
