@@ -41,14 +41,12 @@ steps:
     feedsToUse: 'select'
     vstsFeed: 'fec35eb5-47a4-4789-9fd4-a3bcd21af267/a213a184-fce7-4021-9560-8d466b7c6eba'
 
-- task: MSBuild@1
+- task: DotNetCoreCLI@2
   displayName: 'Build API'
   inputs:
-    solution: '$(solution)'
-    msbuildArchitecture: 'x64'
-    platform: '$(buildPlatform)'
-    configuration: '$(buildConfiguration)'
-    msbuildArguments: '/p:DeployOnBuild=True'
+    command: 'build'
+    projects: '$(solution)'
+    arguments: '--configuration $(buildConfiguration) --no-restore'
 
 - task: DotNetCoreCLI@2
   displayName: 'Publish API'
@@ -62,7 +60,7 @@ steps:
   inputs:
     targetType: 'inline'
     script: |
-      dotnet tool install --global dotnet-ef --version 10.0.0
+      dotnet tool install --global dotnet-ef --version 10.0.16
       
       $appsettingsPath = "$(Build.SourcesDirectory)\src\DZarsky.TS3Viewer2.Api\appsettings.json"
       $appsettings = Get-Content $appsettingsPath -raw | ConvertFrom-Json
@@ -81,7 +79,7 @@ steps:
 - task: Npm@1
   displayName: 'Install NPM packages'
   inputs:
-    command: 'install'
+    command: 'ci'
     workingDir: '$(webSourcesDirectory)'
 
 - task: Npm@1

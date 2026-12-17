@@ -15,7 +15,7 @@
 #   ./scripts/e2e-up.sh            # build and start the stack, then seed users
 #   ./scripts/e2e-up.sh --no-build # start without rebuilding images
 #
-# Endpoints: web http://localhost:20801, API http://localhost:20800, ServerQuery localhost:10011
+# Endpoints (bound to localhost only): web http://localhost:20801, API http://localhost:20800, ServerQuery localhost:10011
 #
 set -euo pipefail
 
@@ -106,7 +106,7 @@ SQL
     fi
 }
 
-sqlite3 /data/ts3viewer2.db "UPDATE Users SET Secret = '$APP_SECRET' WHERE Login = 'react-app';"
+sqlite3 /data/ts3viewer2.db "UPDATE Users SET Secret = '$(printf '%s' "$APP_SECRET" | sed "s/'/''/g")' WHERE Login = 'react-app';"
 seed_user e2e-admin "$ADMIN_PASSWORD" 0
 seed_user e2e-moderator "$MODERATOR_PASSWORD" 4
 seed_user e2e-plain "$PLAIN_PASSWORD"

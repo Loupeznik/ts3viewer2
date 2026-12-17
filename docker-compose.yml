@@ -4,9 +4,9 @@ services:
     platform: linux/amd64
     command: ["ts3server", "serveradmin_password=${TS3_QUERY_TOKEN:?run scripts/e2e-up.sh or set TS3_QUERY_TOKEN in .env}"]
     ports:
-      - "9987:9987/udp"
-      - "10011:10011"
-      - "30033:30033"
+      - "127.0.0.1:9987:9987/udp"
+      - "127.0.0.1:10011:10011"
+      - "127.0.0.1:30033:30033"
     environment:
       TS3SERVER_LICENSE: accept
       TS3SERVER_IP_ALLOWLIST: /etc/ts3server/query_ip_allowlist.txt
@@ -26,7 +26,7 @@ services:
       context: src/
       dockerfile: DZarsky.TS3Viewer2.Api/Dockerfile
     ports:
-      - "20800:8080"
+      - "127.0.0.1:20800:8080"
     depends_on:
       teamspeak:
         condition: service_healthy
@@ -60,7 +60,7 @@ services:
       args:
         ENVIRONMENT: development
     ports:
-      - "20801:8080"
+      - "127.0.0.1:20801:8080"
     environment:
       CSP_CONNECT_SRC: http://localhost:20800
     depends_on:

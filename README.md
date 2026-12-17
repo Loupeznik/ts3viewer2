@@ -161,6 +161,10 @@ Steps:
 8. Setup the web server for the React app and API (see *Example NGINX configuration*)
 9. Start the service (see *Example service configuration*)
 
+### Web container
+
+The web image (`src/DZarsky.TS3Viewer2.Web/Dockerfile`) serves the build with an unprivileged nginx on port 8080 and sends a Content Security Policy. Set `CSP_CONNECT_SRC` to every origin the browser must call, for example `CSP_CONNECT_SRC="https://api.ts3viewer.yourdomain.com https://o0.ingest.sentry.io"` when Sentry is enabled.
+
 ### Example NGINX configuration (Linux)
 
 API
