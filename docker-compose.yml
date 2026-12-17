@@ -1,15 +1,23 @@
 services:
   teamspeak:
-    image: ertagh/teamspeak3-server:latest-box-predownloaded
+    image: teamspeak:3.13.9
+    platform: linux/amd64
+    command: ["ts3server", "serveradmin_password=${TS3_QUERY_TOKEN:?run scripts/e2e-up.sh or set TS3_QUERY_TOKEN in .env}"]
     ports:
       - "9987:9987/udp"
       - "10011:10011"
       - "30033:30033"
     environment:
       TS3SERVER_LICENSE: accept
+      TS3SERVER_IP_ALLOWLIST: /etc/ts3server/query_ip_allowlist.txt
     volumes:
       - ts3data:/var/ts3server
-      - ./query_ip_allowlist.txt:/var/ts3server/query_ip_allowlist.txt
+      - ./query_ip_allowlist.txt:/etc/ts3server/query_ip_allowlist.txt:ro
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 10011"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     networks:
       - ts3network
 
@@ -20,20 +28,24 @@ services:
     ports:
       - "20800:8080"
     depends_on:
-      - teamspeak
+      teamspeak:
+        condition: service_healthy
     environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      RUN_MIGRATIONS: "true"
       TeamSpeakServer__Host: teamspeak
       TeamSpeakServer__Port: "10011"
-      TeamSpeakServer__Login: "${TS3_QUERY_LOGIN}"
-      TeamSpeakServer__Token: "${TS3_QUERY_TOKEN}"
-      Security__Jwt__Issuer: "ts3viewer2-dev"
-      Security__Jwt__Key: "${SECURITY_JWT_KEY}"
-      Security__Jwt__Audience__0: "ts3viewer2-dev"
-      RUN_MIGRATIONS: "true"
-      ConnectionStrings__db: "Data Source=/app/data/ts3viewer2.db"
-      Security__AllowedOrigins__0: "http://localhost:20801"
+      TeamSpeakServer__Login: serveradmin
+      TeamSpeakServer__Token: "${TS3_QUERY_TOKEN:?}"
+      Security__Jwt__Issuer: ts3viewer2-dev
+      Security__Jwt__Audience__0: ts3viewer2-dev
+      Security__Jwt__Key: "${SECURITY_JWT_KEY:?run scripts/e2e-up.sh or set SECURITY_JWT_KEY in .env}"
+      Security__EnforceHttps: "false"
+      Security__AllowedOrigins__0: http://localhost:20801
+      Security__AllowedOrigins__1: http://localhost:5173
+      ConnectionStrings__db: Data Source=/app/data/ts3viewer2.db
+      Files__BasePath: /app/data/files
     volumes:
-      - ./src/DZarsky.TS3Viewer2.Api/appsettings.json:/app/appsettings.json:ro
       - apidata:/app/data
     networks:
       - ts3network
@@ -45,9 +57,12 @@ services:
       args:
         ENVIRONMENT: development
     ports:
-      - "20801:80"
+      - "20801:8080"
+    environment:
+      CSP_CONNECT_SRC: http://localhost:20800
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     networks:
       - ts3network
 

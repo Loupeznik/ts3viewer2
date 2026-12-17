@@ -2,3 +2,8 @@
 build
 dev-dist
 node_modules
+e2e
+playwright-report
+test-results
+.env.local
+*.local
