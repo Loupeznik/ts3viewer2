@@ -1,4 +1,4 @@
-﻿using DZarsky.TS3Viewer2.Api.Common;
+using DZarsky.TS3Viewer2.Api.Common;
 using DZarsky.TS3Viewer2.Domain.Server.Dto;
 using DZarsky.TS3Viewer2.Domain.Server.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -17,8 +17,6 @@ public class ChannelController : ApiControllerBase
     /// Gets all channels
     /// </summary>
     /// <returns></returns>
-    [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [HttpGet]
     [Authorize(Policy = EndpointPolicyConstants.AppAuthorizationPolicy)]
@@ -29,10 +27,8 @@ public class ChannelController : ApiControllerBase
     /// Sends message to channel by current ID
     /// </summary>
     /// <returns></returns>
-    [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [HttpPost("{id:int}/message")]
     [Authorize(Policy = EndpointPolicyConstants.UserAuthorizationPolicy)]
     [Authorize(Policy = EndpointPolicyConstants.ChannelAdminPolicy)]

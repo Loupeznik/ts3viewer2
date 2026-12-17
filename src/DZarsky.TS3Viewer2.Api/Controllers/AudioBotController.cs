@@ -1,4 +1,4 @@
-﻿using DZarsky.TS3Viewer2.Api.Common;
+using DZarsky.TS3Viewer2.Api.Common;
 using DZarsky.TS3Viewer2.Domain.AudioBot.Dto;
 using DZarsky.TS3Viewer2.Domain.AudioBot.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -17,8 +17,6 @@ namespace DZarsky.TS3Viewer2.Api.Controllers
         /// Gets current bot volume
         /// </summary>
         /// <returns></returns>
-        [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [HttpGet("volume")]
         [Authorize(Policy = EndpointPolicyConstants.AppAuthorizationPolicy)]
@@ -28,8 +26,6 @@ namespace DZarsky.TS3Viewer2.Api.Controllers
         /// Updates bot volume
         /// </summary>
         /// <returns></returns>
-        [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [HttpPut("volume")]
         [Authorize(Policy = EndpointPolicyConstants.AppAuthorizationPolicy)]
@@ -39,8 +35,6 @@ namespace DZarsky.TS3Viewer2.Api.Controllers
         /// Gets current song
         /// </summary>
         /// <returns></returns>
-        [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [HttpGet("song")]
         [Authorize(Policy = EndpointPolicyConstants.AppAuthorizationPolicy)]
@@ -50,8 +44,6 @@ namespace DZarsky.TS3Viewer2.Api.Controllers
         /// Play a song
         /// </summary>
         /// <returns></returns>
-        [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [HttpPost("song/play")]
         [Authorize(Policy = EndpointPolicyConstants.AppAuthorizationPolicy)]
@@ -61,8 +53,6 @@ namespace DZarsky.TS3Viewer2.Api.Controllers
         /// Stop current song
         /// </summary>
         /// <returns></returns>
-        [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [HttpPut("song/stop")]
         [Authorize(Policy = EndpointPolicyConstants.AppAuthorizationPolicy)]
@@ -72,8 +62,6 @@ namespace DZarsky.TS3Viewer2.Api.Controllers
         /// Pause current song
         /// </summary>
         /// <returns></returns>
-        [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [HttpPut("song/pause")]
         [Authorize(Policy = EndpointPolicyConstants.AppAuthorizationPolicy)]
@@ -83,8 +71,6 @@ namespace DZarsky.TS3Viewer2.Api.Controllers
         /// Gets current song
         /// </summary>
         /// <returns></returns>
-        [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [HttpPost("move")]
         [Authorize(Policy = EndpointPolicyConstants.UserAuthorizationPolicy)]

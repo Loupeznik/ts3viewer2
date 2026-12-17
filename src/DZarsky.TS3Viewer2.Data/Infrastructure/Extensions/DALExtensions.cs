@@ -12,7 +12,7 @@ public static class DALExtensions
 
         if (string.IsNullOrWhiteSpace(connectionString))
         {
-            throw new NullReferenceException("Connection string cannot be empty");
+            throw new InvalidOperationException("Connection string \"db\" must be configured");
         }
 
         return connectionString;

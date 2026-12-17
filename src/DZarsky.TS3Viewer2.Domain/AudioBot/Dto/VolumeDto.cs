@@ -1,7 +1,9 @@
-﻿namespace DZarsky.TS3Viewer2.Domain.AudioBot.Dto
+using System.ComponentModel.DataAnnotations;
+
+namespace DZarsky.TS3Viewer2.Domain.AudioBot.Dto;
+
+public class VolumeDto
 {
-    public class VolumeDto
-    {
-        public float Volume { get; set; }
-    }
+    [Range(0, 100)]
+    public float Volume { get; set; }
 }

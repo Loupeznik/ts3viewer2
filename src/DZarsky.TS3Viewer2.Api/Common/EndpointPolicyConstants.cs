@@ -1,4 +1,4 @@
-﻿using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
+using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
 using DZarsky.TS3Viewer2.Domain.Users.Models;
 
 namespace DZarsky.TS3Viewer2.Api.Common;
@@ -14,4 +14,8 @@ internal static class EndpointPolicyConstants
     internal const string ChannelAdminPolicy = nameof(Permission.ChannelAdmin);
     internal const string ClientAdminPolicy = nameof(Permission.ClientAdmin);
     internal const string ApiUserAdminPolicy = nameof(Permission.ApiUserAdmin);
+
+    internal const string AuthRateLimitPolicy = "auth";
+    internal const string RegistrationRateLimitPolicy = "registration";
+    internal const string UploadRateLimitPolicy = "upload";
 }

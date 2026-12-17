@@ -1,4 +1,4 @@
-﻿using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
+using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
 using DZarsky.TS3Viewer2.Domain.Server.Dto;
 using DZarsky.TS3Viewer2.Domain.Server.Enums;
 
@@ -12,21 +12,18 @@ public interface ITeamSpeakClientService
 
     public Task<ApiResult> BanClient(int id, BanClientDto banInfo);
 
-    public Task<ApiResult> PokeClient(int id, MessageDto pokeInfo);
+    public Task<ApiResult> PokeClient(int id, PokeDto pokeInfo);
 
     /// <summary>
-    /// Checks if the client is in the Server Admin group
+    /// Checks whether the client with the given unique TeamSpeak ID is a member of the configured admin server group
     /// </summary>
-    /// <param name="clientDatabaseId">The TeamSpeak server database ID</param>
-    /// <returns></returns>
-    public Task<bool> IsClientAdmin(int clientDatabaseId);
+    public Task<bool> IsServerAdmin(string teamspeakId);
 
     /// <summary>
-    /// Gets Database UserID from the TeamSpeak server database by unique ClientID
+    /// Sends a private text message to every connected client with the given unique TeamSpeak ID
     /// </summary>
-    /// <param name="teamspeakId">The unique TeamSpeak client ID</param>
-    /// <returns>The TeamSpeak server database ID</returns>
-    public Task<int> GetUserFromDatabase(string teamspeakId);
+    /// <returns>False when no such client is connected</returns>
+    public Task<bool> SendPrivateMessage(string teamspeakId, string message);
 
-    public Task<ApiResult> UpdateClientServerGroup(int clientDatabaseId, int serverGroupId, UpdatePermissionAction action);
+    public Task<ApiResult> UpdateClientServerGroup(int clientDatabaseId, int serverGroupId, UpdatePermissionAction action, bool allowAdminGroup);
 }

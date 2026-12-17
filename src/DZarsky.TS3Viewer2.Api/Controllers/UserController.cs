@@ -1,12 +1,11 @@
-﻿using DZarsky.TS3Viewer2.Api.Infrastructure.Security;
+﻿using DZarsky.TS3Viewer2.Api.Common;
+using DZarsky.TS3Viewer2.Api.Infrastructure.Security;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
 using DZarsky.TS3Viewer2.Domain.Users.Dto;
 using DZarsky.TS3Viewer2.Domain.Users.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
-using DZarsky.TS3Viewer2.Api.Common;
-using DZarsky.TS3Viewer2.Domain.Users.General;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DZarsky.TS3Viewer2.Api.Controllers;
 
@@ -23,112 +22,72 @@ public sealed class UserController : ApiControllerBase
     }
 
     /// <summary>
-    /// Create a user
+    /// Sends a one-time registration code to the connected TeamSpeak client with the given unique ID
     /// </summary>
-    /// <returns></returns>
-    [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [HttpPost]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [HttpPost("registration/code")]
     [Authorize(Policy = EndpointPolicyConstants.AppAuthorizationPolicy)]
-    public async Task<ActionResult> AddUser([FromBody] UserDto user)
-    {
-        var claimsIdentity = User.Identity as ClaimsIdentity;
-        var result = await _userService.AddUser(user, claimsIdentity?
-            .FindFirst(x => x.Type == claimsIdentity.RoleClaimType)?.Value);
-
-        if (result != AddUserResult.Success)
-        {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Failed to create user",
-                Detail = result.ToString()
-            });
-        }
-
-        return Ok();
-    }
+    [EnableRateLimiting(EndpointPolicyConstants.RegistrationRateLimitPolicy)]
+    public async Task<ActionResult> RequestRegistrationCode([FromBody] RegistrationCodeRequestDto request) =>
+        ApiResultToActionResult(await _userService.RequestRegistrationCode(request.Login));
 
     /// <summary>
-    /// Gets all users
+    /// Creates a user. The app registers with a verification code, user admins create users directly.
     /// </summary>
-    /// <returns></returns>
-    [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [HttpPost]
+    [Authorize(Policy = EndpointPolicyConstants.AppAuthorizationPolicy)]
+    [EnableRateLimiting(EndpointPolicyConstants.RegistrationRateLimitPolicy)]
+    public async Task<ActionResult> AddUser([FromBody] UserDto user) =>
+        ApiResultToActionResult(await _userService.AddUser(user, Caller));
+
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [HttpGet]
     [Authorize(Policy = EndpointPolicyConstants.UserAuthorizationPolicy)]
     [Authorize(Policy = EndpointPolicyConstants.ApiUserAdminPolicy)]
     public async Task<ActionResult<List<UserInfoDto>>> GetUsers([FromQuery] bool? onlyActive = true) =>
         ApiResultToActionResult(await _userService.GetUsers(onlyActive.GetValueOrDefault()));
 
-    /// <summary>
-    /// Update a user
-    /// </summary>
-    /// <param name="userId">The ID of the user to update</param>
-    /// <param name="user">The user model</param>
-    /// <returns></returns>
-    [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [HttpPut("{userId:int}")]
     [Authorize(Policy = EndpointPolicyConstants.UserAuthorizationPolicy)]
     [Authorize(Policy = EndpointPolicyConstants.ApiUserAdminPolicy)]
     public async Task<ActionResult<UserInfoDto>> UpdateUser(int userId, [FromBody] UserInfoDto user) =>
-        ApiResultToActionResult(await _userService.UpdateUser(user));
+        ApiResultToActionResult(await _userService.UpdateUser(userId, user, Caller));
 
-    /// <summary>
-    /// Delete a user
-    /// </summary>
-    /// <param name="userId">The ID of the user to delete</param>
-    /// <returns></returns>
-    [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [HttpDelete("{userId:int}")]
     [Authorize(Policy = EndpointPolicyConstants.UserAuthorizationPolicy)]
     [Authorize(Policy = EndpointPolicyConstants.ApiUserAdminPolicy)]
-    public async Task<ActionResult> DeleteUser(int userId)
-    {
-        var result = await _userService.DeleteUser(userId);
+    public async Task<ActionResult> DeleteUser(int userId) =>
+        ApiResultToActionResult(await _userService.DeleteUser(userId, Caller));
 
-        return result switch
-        {
-            DeleteUserResult.Success => Ok(),
-            DeleteUserResult.UserNotFound => NotFound(),
-            _ => BadRequest(new ProblemDetails { Title = "Bad request", Detail = "Cannot delete ServerAdmin user" })
-        };
-    }
-
-    /// <summary>
-    /// Generate a token
-    /// </summary>
-    /// <returns></returns>
-    [ProducesResponseType(typeof(object), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(object), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [HttpPost("auth/token")]
+    [AllowAnonymous]
+    [EnableRateLimiting(EndpointPolicyConstants.AuthRateLimitPolicy)]
     public async Task<ActionResult<TokenResult>> GetToken([FromBody] UserDto credentials)
     {
-        var validationResult = await _userService.ValidateCredentials(credentials);
+        var validation = await _userService.ValidateCredentials(credentials);
 
-        if (validationResult.Result != ValidationResult.Success)
+        if (!validation.IsValid)
         {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Login failed",
-                Detail = validationResult.Result.ToString()
-            });
+            return Problem(title: "Login failed", detail: "Invalid login or password", statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        var permissions = validationResult.User.Roles.Select(x => x.Permission.ToString()).ToArray();
+        var permissions = validation.User!.Roles.Select(x => x.Permission.ToString()).ToArray();
 
-        return Ok(_tokenProvider.GenerateToken(validationResult.User.Login!,
-            validationResult.User.Type.ToString(), permissions));
+        return Ok(_tokenProvider.GenerateToken(validation.User.Login!, validation.User.Type.ToString(), permissions));
     }
 }

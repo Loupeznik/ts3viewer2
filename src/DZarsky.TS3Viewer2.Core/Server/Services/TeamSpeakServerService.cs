@@ -1,7 +1,8 @@
-﻿using AutoMapper;
+﻿using DZarsky.TS3Viewer2.Core.Infrastructure.TeamSpeak;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.Extensions;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
 using DZarsky.TS3Viewer2.Domain.Server.Dto;
+using DZarsky.TS3Viewer2.Domain.Server.Mappings;
 using DZarsky.TS3Viewer2.Domain.Server.Models;
 using DZarsky.TS3Viewer2.Domain.Server.Services;
 using Serilog;
@@ -11,32 +12,29 @@ namespace DZarsky.TS3Viewer2.Core.Server.Services;
 
 public sealed class TeamSpeakServerService : ITeamSpeakServerService
 {
-    private readonly TeamSpeakClient _client;
-    private readonly ILogger _logger;
+    private readonly TeamSpeakConnection _connection;
     private readonly ServerInstance _serverInstance;
-    private readonly IMapper _mapper;
+    private readonly ILogger _logger;
 
-    public TeamSpeakServerService(TeamSpeakClient client, ILogger logger, ServerInstance serverInstance, IMapper mapper)
+    public TeamSpeakServerService(TeamSpeakConnection connection, ServerInstance serverInstance, ILogger logger)
     {
-        _client = client;
-        _logger = logger;
+        _connection = connection;
         _serverInstance = serverInstance;
-        _mapper = mapper;
+        _logger = logger;
     }
 
     public async Task<ApiResult> SendGlobalMessage(MessageDto message)
     {
         try
         {
-            await _client.SendGlobalMessage(message.Message);
+            await _connection.Execute(client => client.SendGlobalMessage(message.Message));
 
             return ApiResultExtensions.ToApiResult();
         }
         catch (Exception ex)
         {
-            _logger.Error($"Could not send global message: {ex}", ex);
-
-            return ApiResultExtensions.ToApiResult(false);
+            _logger.Error(ex, "Could not send global message");
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.ExternalServerError);
         }
     }
 
@@ -44,16 +42,17 @@ public sealed class TeamSpeakServerService : ITeamSpeakServerService
     {
         try
         {
-            var server = (await _client.GetServers()).FirstOrDefault(x => x.Id == _serverInstance.ServerId);
+            var server = (await _connection.Execute(client => client.GetServers()))
+                .FirstOrDefault(x => x.Id == _serverInstance.ServerId);
 
-            return _mapper.Map(server, new ServerInfoDto()).ToApiResult();
+            return server is null
+                ? new ServerInfoDto().ToApiResult(false, ReasonCodes.NotFound)
+                : server.ToDto().ToApiResult();
         }
         catch (Exception ex)
         {
             const string message = "Could not get server info";
-
-            _logger.Error($"{message}: {ex}", ex);
-
+            _logger.Error(ex, message);
             return new ServerInfoDto().ToApiResult(false, ReasonCodes.ExternalServerError, message);
         }
     }
@@ -62,21 +61,18 @@ public sealed class TeamSpeakServerService : ITeamSpeakServerService
     {
         try
         {
-            var groups = await _client.GetServerGroups();
+            var groups = await _connection.Execute(client => client.GetServerGroups());
 
-            if (!getAll.GetValueOrDefault())
-            {
-                return _mapper.Map<List<ServerGroupDto>>(groups.Where(x => x.ServerGroupType == ServerGroupType.NormalGroup).ToList()).ToApiResult();
-            }
-
-            return _mapper.Map<List<ServerGroupDto>>(groups).ToApiResult();
+            return groups
+                .Where(x => getAll.GetValueOrDefault() || x.ServerGroupType == ServerGroupType.NormalGroup)
+                .Select(x => x.ToDto())
+                .ToList()
+                .ToApiResult();
         }
         catch (Exception ex)
         {
             const string message = "Could not get server groups";
-
-            _logger.Error($"{message}: {ex}", ex);
-
+            _logger.Error(ex, message);
             return new List<ServerGroupDto>().ToApiResult(false, ReasonCodes.ExternalServerError, message);
         }
     }

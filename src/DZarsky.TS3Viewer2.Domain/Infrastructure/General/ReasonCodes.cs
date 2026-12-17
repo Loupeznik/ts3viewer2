@@ -9,6 +9,8 @@ public static class ReasonCodes
     public const string InvalidArgument = nameof(InvalidArgument);
 
     public const string Forbidden = nameof(Forbidden);
+    public const string Conflict = nameof(Conflict);
+    public const string Unauthorized = nameof(Unauthorized);
 
     public const string TooManyRequests = nameof(TooManyRequests);
 

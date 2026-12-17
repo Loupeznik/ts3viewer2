@@ -1,40 +1,44 @@
-﻿using System.Text.Json;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using Sentry;
 
 namespace DZarsky.TS3Viewer2.Api.Infrastructure.Middleware;
 
-public sealed class GlobalErrorHandler
+/// <summary>
+/// Logs unhandled exceptions and answers with a generic problem response that never exposes exception details
+/// </summary>
+public sealed class GlobalErrorHandler : IExceptionHandler
 {
-    private readonly RequestDelegate _next;
+    private readonly Serilog.ILogger _logger;
+    private readonly IProblemDetailsService _problemDetailsService;
 
-    public GlobalErrorHandler(RequestDelegate next)
+    public GlobalErrorHandler(Serilog.ILogger logger, IProblemDetailsService problemDetailsService)
     {
-        _next = next;
+        _logger = logger;
+        _problemDetailsService = problemDetailsService;
     }
 
-    public async Task Invoke(HttpContext context)
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        try
+        if (exception is BadHttpRequestException badRequest)
         {
-            await _next(context);
+            httpContext.Response.StatusCode = badRequest.StatusCode;
         }
-        catch (Exception ex)
+        else
         {
-            var error = SentrySdk.CaptureException(ex);
+            _logger.Error(exception, "Unhandled exception for {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+            httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        }
 
-            var problemDetails = new ProblemDetails
+        return await _problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = exception,
+            ProblemDetails = new ProblemDetails
             {
                 Title = "An error has occurred",
-                Status = 500,
-                Detail = ex.Message,
-                Instance = error.ToString()
-            };
-
-            context.Response.StatusCode = 500;
-            context.Response.ContentType = "application/problem+json";
-
-            await context.Response.WriteAsync(JsonSerializer.Serialize(problemDetails));
-        }
+                Status = httpContext.Response.StatusCode,
+                Instance = httpContext.TraceIdentifier
+            }
+        });
     }
 }

@@ -1,4 +1,6 @@
-﻿namespace DZarsky.TS3Viewer2.Api.Infrastructure.Security.Configuration;
+using Microsoft.IdentityModel.Tokens;
+
+namespace DZarsky.TS3Viewer2.Api.Infrastructure.Security.Configuration;
 
 public sealed class JwtConfig
 {
@@ -6,10 +8,15 @@ public sealed class JwtConfig
 
     public IList<string> Audience { get; set; } = new List<string>();
 
+    /// <summary>
+    /// Base64 encoded RSA private key in JWK format
+    /// </summary>
     public string? Key { get; set; }
 
     /// <summary>
-    /// Gets or sets the token expiration time in hours
+    /// Token lifetime in hours
     /// </summary>
-    public int Expiration { get; set; }
+    public int Expiration { get; set; } = 12;
+
+    public JsonWebKey GetSigningKey() => new(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(Key!)));
 }

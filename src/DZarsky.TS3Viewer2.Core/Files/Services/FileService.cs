@@ -1,18 +1,18 @@
 ﻿using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
 using DZarsky.TS3Viewer2.Domain.Files.Configuration;
 using DZarsky.TS3Viewer2.Domain.Files.Constants;
 using DZarsky.TS3Viewer2.Domain.Files.Dto;
 using DZarsky.TS3Viewer2.Domain.Files.Services;
+using DZarsky.TS3Viewer2.Domain.Infrastructure.Extensions;
 using DZarsky.TS3Viewer2.Domain.Infrastructure.General;
 using HeyRed.Mime;
 using Serilog;
-using System.Text;
-using System.Text.RegularExpressions;
-using DZarsky.TS3Viewer2.Domain.Infrastructure.Extensions;
 
 namespace DZarsky.TS3Viewer2.Core.Files.Services;
 
-public sealed class FileService : IFileService
+public sealed partial class FileService : IFileService
 {
     private readonly FileConfig _fileConfig;
     private readonly ILogger _logger;
@@ -23,7 +23,9 @@ public sealed class FileService : IFileService
         _logger = logger;
     }
 
-    public async Task<ApiResult<AddFilesResultDto>> AddFiles(IDictionary<string, Stream> files)
+    private string BasePath => Path.GetFullPath(_fileConfig.BasePath!);
+
+    public async Task<ApiResult<AddFilesResultDto>> AddFiles(IReadOnlyCollection<UploadedFile> files)
     {
         var result = new AddFilesResultDto();
 
@@ -32,26 +34,31 @@ public sealed class FileService : IFileService
             return result.ToApiResult(false, ReasonCodes.NullArgumentException, nameof(files));
         }
 
-        CreateFilesDirectoryIfNotExists();
+        Directory.CreateDirectory(BasePath);
 
         foreach (var file in files)
         {
-            var fileName = ConvertFileName(file.Key);
-            var filePath = Path.Combine(_fileConfig.BasePath!, fileName);
+            var fileName = ConvertFileName(file.FileName);
 
-            if (!FileConstants.AllowedMimeTypes.Contains(MimeGuesser.GuessMimeType(file.Value)) ||
-                File.Exists(filePath))
+            if (!TryGetFilePath(fileName, out var filePath) ||
+                !FileConstants.AllowedExtensions.Contains(Path.GetExtension(fileName)) ||
+                !FileConstants.AllowedMimeTypes.Contains(GuessMimeType(file.Content)))
             {
-                result.Failed.Add(file.Key);
+                result.Failed.Add(file.FileName);
                 continue;
             }
 
-            await using (var stream = new FileStream(filePath, FileMode.Create))
+            try
             {
-                await file.Value.CopyToAsync(stream);
+                await using var stream = new FileStream(filePath, FileMode.CreateNew);
+                await file.Content.CopyToAsync(stream);
+                result.Successful.Add(fileName);
             }
-
-            result.Successful.Add(file.Key);
+            catch (IOException ex)
+            {
+                _logger.Warning(ex, "Could not store uploaded file {FileName}", fileName);
+                result.Failed.Add(file.FileName);
+            }
         }
 
         return result.ToApiResult();
@@ -59,17 +66,10 @@ public sealed class FileService : IFileService
 
     public ApiResult DeleteFile(string? fullFileName)
     {
-        if (string.IsNullOrWhiteSpace(fullFileName) || !FilesDirectoryExists())
+        if (!TryGetFilePath(fullFileName, out var filePath))
         {
             return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, nameof(fullFileName));
         }
-
-        if (!FilesDirectoryExists())
-        {
-            return ApiResultExtensions.ToApiResult(false, ReasonCodes.NotFound);
-        }
-
-        var filePath = Path.Combine(_fileConfig.BasePath!, fullFileName);
 
         if (!File.Exists(filePath))
         {
@@ -79,87 +79,113 @@ public sealed class FileService : IFileService
         try
         {
             File.Delete(filePath);
+            return ApiResultExtensions.ToApiResult();
         }
         catch (Exception ex)
         {
-            _logger.Error($"Could not delete file {filePath}: {ex}", ex);
-            return ApiResultExtensions.ToApiResult(false);
+            _logger.Error(ex, "Could not delete file {FilePath}", filePath);
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InternalServerError);
         }
-
-        return ApiResultExtensions.ToApiResult();
     }
 
     public ApiResult RenameFile(string? fullFileName, string? newFileName)
     {
-        if (string.IsNullOrWhiteSpace(fullFileName) || string.IsNullOrWhiteSpace(newFileName) ||
-            !FilesDirectoryExists() || !Path.HasExtension(newFileName))
+        if (!TryGetFilePath(fullFileName, out var filePath) ||
+            !TryGetFilePath(newFileName, out var newFilePath) ||
+            !FileConstants.AllowedExtensions.Contains(Path.GetExtension(newFilePath)))
         {
-            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, nameof(fullFileName));
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, nameof(newFileName));
         }
-
-        var filePath = Path.Combine(_fileConfig.BasePath!, fullFileName);
-        var newFilePath = Path.Combine(_fileConfig.BasePath!, newFileName);
 
         if (!File.Exists(filePath))
         {
             return ApiResultExtensions.ToApiResult(false, ReasonCodes.NotFound);
         }
 
+        if (File.Exists(newFilePath))
+        {
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.Conflict);
+        }
+
         try
         {
             File.Move(filePath, newFilePath);
+            return ApiResultExtensions.ToApiResult();
         }
         catch (Exception ex)
         {
-            _logger.Error($"Could not rename file {filePath} to {newFilePath}: {ex}", ex);
-            return ApiResultExtensions.ToApiResult(false);
+            _logger.Error(ex, "Could not rename file {FilePath} to {NewFilePath}", filePath, newFilePath);
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InternalServerError);
         }
-
-        return ApiResultExtensions.ToApiResult();
     }
 
     public ApiResult<List<FileDto>> GetFiles()
     {
-        var files = new List<FileDto>();
-
-        if (!FilesDirectoryExists())
+        if (!Directory.Exists(BasePath))
         {
-            return files.ToApiResult(false, ReasonCodes.NotFound);
+            return new List<FileDto>().ToApiResult();
         }
 
-        var directoryFiles = Directory.GetFiles(_fileConfig.BasePath!);
-
-        files.AddRange(directoryFiles.Select(file => new FileDto
-        {
-            Path = file,
-            FullName = Path.GetFileName(file),
-            Name = Path.GetFileNameWithoutExtension(file)
-        }).OrderBy(x => x.FullName));
-
-        return files.ToApiResult();
+        return Directory.EnumerateFiles(BasePath)
+            .Select(file => new FileDto
+            {
+                FullName = Path.GetFileName(file),
+                Name = Path.GetFileNameWithoutExtension(file)
+            })
+            .OrderBy(x => x.FullName, StringComparer.Ordinal)
+            .ToList()
+            .ToApiResult();
     }
 
-    private bool FilesDirectoryExists() => Directory.Exists(_fileConfig.BasePath);
-
-    private void CreateFilesDirectoryIfNotExists()
+    /// <summary>
+    /// Accepts only plain file names and resolves them inside the base directory, so callers can never escape it
+    /// </summary>
+    private bool TryGetFilePath(string? fileName, out string filePath)
     {
-        if (FilesDirectoryExists() || string.IsNullOrWhiteSpace(_fileConfig.BasePath))
+        filePath = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(fileName) ||
+            fileName != Path.GetFileName(fileName) ||
+            fileName is "." or ".." ||
+            fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            return;
+            return false;
         }
 
-        Directory.CreateDirectory(_fileConfig.BasePath);
+        var basePath = BasePath;
+        var fullPath = Path.GetFullPath(Path.Combine(basePath, fileName));
+
+        if (!string.Equals(Path.GetDirectoryName(fullPath), basePath.TrimEnd(Path.DirectorySeparatorChar), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        filePath = fullPath;
+        return true;
+    }
+
+    private static string GuessMimeType(Stream stream)
+    {
+        var mimeType = MimeGuesser.GuessMimeType(stream);
+
+        if (stream.CanSeek)
+        {
+            stream.Position = 0;
+        }
+
+        return mimeType;
     }
 
     private static string ConvertFileName(string fileName)
     {
-        var regex = new Regex("[^a-zA-Z0-9\\.]+");
-
-        var normalizedString = fileName.Normalize(NormalizationForm.FormD);
+        var normalizedString = Path.GetFileName(fileName).Normalize(NormalizationForm.FormD);
         var asciiString = new string(normalizedString
             .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
             .ToArray());
 
-        return regex.Replace(asciiString, "_").ToLower();
+        return InvalidFileNameCharacters().Replace(asciiString, "_").Trim('.').ToLowerInvariant();
     }
+
+    [GeneratedRegex(@"[^a-zA-Z0-9\.]+")]
+    private static partial Regex InvalidFileNameCharacters();
 }
