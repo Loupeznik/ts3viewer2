@@ -23,71 +23,63 @@ dotnet nuget add source https://nuget.dzarsky.eu/v3/index.json --name nuget.dzar
 
 ### Quick Start with Docker Compose
 
-The easiest way to run the full stack locally:
+The easiest way to run the full stack (TeamSpeak server, API and web) locally:
 
 ```bash
-docker compose up
+./scripts/e2e-up.sh      # build, start and seed test users
+./scripts/e2e-down.sh    # stop (add --purge to also delete the data volumes)
 ```
 
-This starts three services:
-- **TeamSpeak server** — ports 9987/udp, 10011, 30033
-- **API** — port 20800 (mapped to container port 8080)
-- **Web frontend** — port 20801 (mapped to container port 80)
+On first run the script creates a `.env` file in the repository root with a random ServerQuery password (`TS3_QUERY_TOKEN`) and a new JWT signing key (`SECURITY_JWT_KEY`). Existing values are kept. It then seeds these API users:
 
-The `docker-compose.yml` uses environment variable substitution for secrets. Copy the `.env.example` file to `.env` and fill in the values before running. On first run, the API will automatically run EF Core migrations (controlled by `RUN_MIGRATIONS=true`) which creates a default `react-app` user with a random secret.
+| Login | Permissions | Password |
+| --- | --- | --- |
+| `e2e-admin` | SuperAdmin | `e2e-admin-password` |
+| `e2e-moderator` | ClientAdmin | `e2e-moderator-password` |
+| `e2e-plain` | none | `e2e-plain-password` |
 
-To retrieve the react-app secret after first run:
+The `react-app` user gets the `VITE_APP_SECRET` from `src/DZarsky.TS3Viewer2.Web/.env.development`.
+
+Services:
+- **TeamSpeak server** (official `teamspeak:3.13.9` image, emulated on ARM) on ports 9987/udp, 10011 and 30033
+- **API** on http://localhost:20800 (OpenAPI document at `/openapi/v1.json`, API reference at `/scalar`)
+- **Web** on http://localhost:20801
+
+The API container runs as the non-root `app` user (UID 1654). The start script hands data volumes created by older root containers over to it.
+
+#### Generating a JWT signing key
+
+The API signs tokens with RS256. `Security:Jwt:Key` must be a base64 encoded RSA private key in JWK format. The API refuses to start with an invalid key.
 
 ```bash
-docker compose exec api cat /app/data/ts3viewer2.db | strings | grep -A0 'react-app'
-# Or copy the database and query it directly:
-docker compose cp api:/app/data/ts3viewer2.db /tmp/ts3viewer2.db
-sqlite3 /tmp/ts3viewer2.db "SELECT Secret FROM Users WHERE Login='react-app';"
+./scripts/generate-jwk.sh
 ```
-
-Update `src/DZarsky.TS3Viewer2.Web/.env.development` with the retrieved secret in `VITE_APP_SECRET`.
-
-#### Generating RSA JWK for JWT Signing
-
-The API uses RS256 (RSA) for JWT signing. The `Security__Jwt__Key` environment variable must contain a base64-encoded RSA JSON Web Key. To generate one:
-
-```python
-# pip install cryptography
-import json, base64
-from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.hazmat.backends import default_backend
-
-key = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
-
-def int_to_base64url(n):
-    b = n.to_bytes((n.bit_length() + 7) // 8, 'big')
-    return base64.urlsafe_b64encode(b).rstrip(b'=').decode()
-
-priv = key.private_numbers()
-pub = priv.public_numbers
-
-jwk = {
-    "kty": "RSA",
-    "n": int_to_base64url(pub.n),
-    "e": int_to_base64url(pub.e),
-    "d": int_to_base64url(priv.d),
-    "p": int_to_base64url(priv.p),
-    "q": int_to_base64url(priv.q),
-    "dp": int_to_base64url(priv.dmp1),
-    "dq": int_to_base64url(priv.dmq1),
-    "qi": int_to_base64url(priv.iqmp),
-    "alg": "RS256",
-    "use": "sig"
-}
-
-print(base64.b64encode(json.dumps(jwk).encode()).decode())
-```
-
-The output is the value to use for `Security__Jwt__Key` in `docker-compose.yml`.
 
 #### Query IP Allowlist
 
-The `query_ip_allowlist.txt` file at the repo root is mounted into the TeamSpeak container to allow server query connections from Docker network IPs. The default content (`0.0.0.0/0`) allows all IPs, which is suitable for local development.
+The `query_ip_allowlist.txt` file at the repo root is mounted into the TeamSpeak container to allow server query connections from Docker network IPs. The default content (`0.0.0.0/0`) allows all IPs, which is suitable for local development only.
+
+### Testing
+
+See [docs/testing.md](docs/testing.md) for details.
+
+```bash
+./scripts/test-backend.sh                          # backend integration tests (runs in the .NET 10 SDK container)
+
+cd src/DZarsky.TS3Viewer2.Web
+npm run test:e2e                                   # Playwright against the Vite dev server with a mocked API
+npm run test:e2e:real                              # Playwright against the Docker Compose stack (start it first)
+```
+
+### Regenerating the API client
+
+The frontend client in `src/DZarsky.TS3Viewer2.Web/src/api` is generated with `@hey-api/openapi-ts` from the running API (Development environment):
+
+```bash
+cd src/DZarsky.TS3Viewer2.Web
+npm run types:openapi                              # reads http://localhost:20800/openapi/v1.json
+OPENAPI_URL=http://localhost:5274/openapi/v1.json npm run types:openapi
+```
 
 ### Running TeamSpeak3 Server (Without Docker Compose)
 
@@ -119,6 +111,35 @@ Optionally, clone and run TS3AudioBot [TS3AudioBot](https://github.com/Splamy/TS
 
 After configuring the Bot, message `!token` to the bot - this will generate a token which will then need to be filled in AudioBot section of the `appsettings.json` file.
 
+## Configuration
+
+Besides the TeamSpeak, AudioBot, Files, Sentry and connection string sections, `appsettings.json` supports:
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `TeamSpeakServer:AdminGroupName` | `Server Admin` | Members of this TeamSpeak group become SuperAdmin when they register |
+| `Security:EnforceHttps` | `true` | Enables HSTS and HTTPS redirection. Set to `false` when nothing in front of the API terminates TLS |
+| `Security:KnownProxies` | `[]` | IP addresses of reverse proxies whose `X-Forwarded-*` headers are trusted (loopback is always trusted) |
+| `Security:RateLimits:AuthPerMinute` | `10` | Logins per client IP and minute |
+| `Security:RateLimits:RegistrationPer10Minutes` | `5` | Registration requests per client IP and 10 minutes |
+| `Security:RateLimits:UploadPerMinute` | `10` | Uploads per client IP and minute |
+
+### Registration and permissions
+
+- A user registers with their TeamSpeak unique ID. The API sends a one-time code to that connected client as a private message, and the code must be entered to finish registration.
+- Members of the `AdminGroupName` group become SuperAdmin. Everybody else starts without permissions until an API user admin grants them.
+- API user admins can only grant or revoke permissions they hold themselves. Only a SuperAdmin can grant SuperAdmin, manage SuperAdmins or manage the `react-app` application user.
+- Permissions and the active flag are re-read on every request, so changes apply immediately to existing tokens.
+
+### Upgrading from earlier versions
+
+- Kicking a client is now `POST /api/v1/server/clients/{id}/kick`. Removing a server group is `DELETE /api/v1/server/clients/{databaseId}/permissions/{serverGroupId}` without a body.
+- Failed logins return `401` and no longer say why. Failed operations return proper status codes (`403`, `404`, `409`, `502`) instead of `200` or `400`.
+- `FileDto` no longer contains the absolute server path.
+- Self-registration requires the verification code (`POST /api/v1/users/registration/code` first).
+- The OpenAPI document moved from Swashbuckle (`/swagger/v1/swagger.json`) to `/openapi/v1.json` and is only served in the Development environment.
+- Uploads accept `.mp3`, `.m4a`, `.ogg`, `.oga`, `.opus`, `.wav` and `.flac` files up to 30 MB, at most 10 per request.
+
 ## Hosting
 
 Server requirements:
@@ -149,8 +170,13 @@ API
 server {
         server_name api.ts3viewer.yourdomain.com;
 
+        client_max_body_size 300m;
+
         location / {
                 proxy_pass http://127.0.0.1:5000;
+                proxy_set_header Host $host;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
         }
 
         listen 80;
