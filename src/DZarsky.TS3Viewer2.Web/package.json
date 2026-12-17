@@ -27,14 +27,15 @@
     "build:development": "env-cmd -f .env.development npm run build",
     "build:prod": "env-cmd -f .env.production npm run build",
     "build:test": "env-cmd -f .env.test npm run build",
-    "types:openapi": "openapi -i http://localhost:5274/swagger/v1/swagger.json -o src/api",
-    "lint": "biome check src/hooks src/pages src/components src/lib src/helpers src/index.tsx src/App.tsx",
-    "lint:fix": "biome check --fix src/hooks src/pages src/components src/lib src/helpers src/index.tsx src/App.tsx",
-    "format": "biome format --write src/hooks src/pages src/components src/lib src/helpers src/index.tsx src/App.tsx",
-    "format:check": "biome format src/hooks src/pages src/components src/lib src/helpers src/index.tsx src/App.tsx",
-    "test:e2e": "playwright test",
+    "types:openapi": "openapi-ts",
+    "lint": "biome check src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
+    "lint:fix": "biome check --fix src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
+    "format": "biome format --write src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
+    "format:check": "biome format src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
+    "test:e2e": "playwright test --project=mocked",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:headed": "playwright test --headed"
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:real": "E2E_TARGET=real playwright test --project=real --project=real-mobile"
   },
   "browserslist": {
     "production": [
@@ -50,6 +51,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
+    "@hey-api/openapi-ts": "0.99.0",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query-devtools": "^5.108.7",
@@ -58,7 +60,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "env-cmd": "^11.0.0",
-    "openapi-typescript-codegen": "^0.29.0",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.5.0",
@@ -70,6 +71,13 @@
   "overrides": {
     "workbox-build": {
       "glob": "^14.0.9"
+    },
+    "cross-spawn": "^7.1.2",
+    "@hey-api/shared": {
+      "semver": "^7.8.6"
+    },
+    "@hey-api/json-schema-ref-parser": {
+      "js-yaml": "^4.3.3"
     }
   }
 }
