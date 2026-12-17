@@ -28,14 +28,15 @@
     "build:prod": "env-cmd -f .env.production npm run build",
     "build:test": "env-cmd -f .env.test npm run build",
     "types:openapi": "openapi-ts",
-    "lint": "biome check src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
+    "lint": "biome check src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e && tsc -p e2e",
     "lint:fix": "biome check --fix src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
     "format": "biome format --write src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
     "format:check": "biome format src/hooks src/pages src/components src/lib src/index.tsx src/App.tsx e2e",
     "test:e2e": "playwright test --project=mocked",
-    "test:e2e:ui": "playwright test --ui",
-    "test:e2e:headed": "playwright test --headed",
-    "test:e2e:real": "E2E_TARGET=real playwright test --project=real --project=real-mobile"
+    "test:e2e:ui": "playwright test --project=mocked --ui",
+    "test:e2e:headed": "playwright test --project=mocked --headed",
+    "test:e2e:real": "E2E_TARGET=real playwright test --project=real --project=real-mobile",
+    "typecheck:e2e": "tsc -p e2e"
   },
   "browserslist": {
     "production": [

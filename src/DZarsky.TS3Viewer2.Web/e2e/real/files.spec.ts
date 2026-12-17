@@ -41,7 +41,9 @@ test.describe("Song files against the real stack", () => {
     const name = uniqueSongName("e2eguard");
 
     await page.goto("/upload");
-    await page.getByTestId("upload-input").setInputFiles({ name: `${name}.mp3`, mimeType: "audio/mpeg", buffer: mp3Bytes() });
+    await page
+      .getByTestId("upload-input")
+      .setInputFiles({ name: `${name}.mp3`, mimeType: "audio/mpeg", buffer: mp3Bytes() });
     await page.getByRole("button", { name: "Upload 1" }).click();
     await expect(page.getByTestId("upload-successful")).toBeVisible();
 
@@ -52,7 +54,9 @@ test.describe("Song files against the real stack", () => {
     await page.getByLabel("New name").fill("../escaped.mp3");
     await page.getByRole("dialog").getByRole("button", { name: "Rename" }).click();
 
+    await expect(page.getByText("Failed to rename file")).toBeVisible();
     await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("row", { name: /escaped/i })).toHaveCount(0);
     await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
     await row.getByTitle("Delete file").click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();

@@ -1,5 +1,5 @@
-import { expect, test } from "../test";
 import { AudioBotPage } from "../../pages/audiobot.page";
+import { expect, test } from "../test";
 
 test.describe("AudioBot page", () => {
   test.beforeEach(async ({ page }) => {
@@ -8,12 +8,8 @@ test.describe("AudioBot page", () => {
         json: { title: "Test Song", link: "https://youtube.com/watch?v=test" },
       }),
     );
-    await page.route(/\/api\/v1\/audiobot\/volume/, (route) =>
-      route.fulfill({ json: { volume: 50 } }),
-    );
-    await page.route(/\/api\/v1\/files/, (route) =>
-      route.fulfill({ json: [] }),
-    );
+    await page.route(/\/api\/v1\/audiobot\/volume/, (route) => route.fulfill({ json: { volume: 50 } }));
+    await page.route(/\/api\/v1\/files/, (route) => route.fulfill({ json: [] }));
   });
 
   test("loads without crashing", async ({ page }) => {

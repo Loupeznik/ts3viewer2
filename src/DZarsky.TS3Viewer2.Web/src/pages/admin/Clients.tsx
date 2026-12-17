@@ -38,7 +38,7 @@ import {
 import { useServerGroups } from "@/hooks/useServer";
 
 export const ClientsPage = () => {
-  const { data: clients, isLoading } = useClients(true);
+  const { data: clients, isLoading, isError } = useClients(true);
   const { data: serverGroups } = useServerGroups();
 
   const kickClient = useKickClient();
@@ -109,7 +109,8 @@ export const ClientsPage = () => {
   };
 
   const banDurationSeconds = Number(banDuration);
-  const isBanDurationValid = Number.isInteger(banDurationSeconds) && banDurationSeconds >= 0;
+  const isBanDurationValid =
+    banDuration.trim() !== "" && Number.isInteger(banDurationSeconds) && banDurationSeconds >= 0;
 
   const handleBan = () => {
     if (banTarget?.id === undefined || !isBanDurationValid) return;
@@ -135,6 +136,8 @@ export const ClientsPage = () => {
         <div className="m-4 flex justify-center">
           <Loader2 className="h-6 w-6 animate-spin" />
         </div>
+      ) : isError ? (
+        <p className="m-4 text-destructive">Failed to load clients.</p>
       ) : !fullClients?.length ? (
         <div className="m-4">
           <p>No clients connected</p>

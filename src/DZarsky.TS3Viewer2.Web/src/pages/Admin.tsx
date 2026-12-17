@@ -2,8 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router";
 import { Card, CardContent } from "@/components/ui/card";
-import { type CurrentUser, getCurrentUser, signOut } from "@/lib/auth";
-import { sessionExpiredEvent } from "@/lib/queryClient";
+import { type CurrentUser, getCurrentUser, sessionExpiredEvent, signOut } from "@/lib/auth";
 import { Login } from "../components/Login";
 import { AdminSideNav } from "../components/navigation/AdminSideNav";
 
@@ -16,10 +15,14 @@ export const AdminPage = () => {
   const [user, setUser] = useState<CurrentUser | null>(getCurrentUser);
 
   useEffect(() => {
-    const onSessionExpired = () => setUser(null);
+    const onSessionExpired = () => {
+      queryClient.clear();
+      setUser(null);
+    };
+
     window.addEventListener(sessionExpiredEvent, onSessionExpired);
     return () => window.removeEventListener(sessionExpiredEvent, onSessionExpired);
-  }, []);
+  }, [queryClient]);
 
   const onLogout = () => {
     signOut();

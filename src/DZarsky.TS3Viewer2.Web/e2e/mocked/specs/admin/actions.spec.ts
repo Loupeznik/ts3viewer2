@@ -29,7 +29,11 @@ test.describe("Admin actions", () => {
     await expect(page.getByText("TestUser")).toBeVisible();
     const requestsBeforeKick = clientRequests;
 
-    await page.getByRole("row", { name: /TestUser/ }).getByRole("button").last().click();
+    await page
+      .getByRole("row", { name: /TestUser/ })
+      .getByRole("button")
+      .last()
+      .click();
     await page.getByRole("menuitem", { name: "Kick" }).click();
     expect(kicks).toHaveLength(0);
     await page.getByRole("dialog").getByRole("button", { name: "Kick" }).click();
@@ -61,9 +65,7 @@ test.describe("Admin actions", () => {
   test("file names with special characters are encoded in the request path", async ({ page }) => {
     await setupAdminAuth(page);
     const deletedPaths: string[] = [];
-    await page.route("**/api/v1/files", (route) =>
-      route.fulfill({ json: [{ fullName: "a#b?.mp3", name: "a#b?" }] }),
-    );
+    await page.route("**/api/v1/files", (route) => route.fulfill({ json: [{ fullName: "a#b?.mp3", name: "a#b?" }] }));
     await page.route("**/api/v1/files/*", (route) => {
       deletedPaths.push(new URL(route.request().url()).pathname);
       return route.fulfill({ status: 200, body: "" });

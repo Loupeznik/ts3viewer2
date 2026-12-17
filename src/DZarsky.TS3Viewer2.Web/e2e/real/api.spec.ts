@@ -41,7 +41,9 @@ test.describe("API authorization against the real stack", () => {
   test("a moderator cannot put clients into the TeamSpeak admin group", async ({ request }) => {
     const moderator = await apiToken(request, users.moderator);
     const admin = await apiToken(request, users.admin);
-    const groups = await (await request.get(api("/server/groups"), { headers: { Authorization: `Bearer ${admin}` } })).json();
+    const groups = await (
+      await request.get(api("/server/groups"), { headers: { Authorization: `Bearer ${admin}` } })
+    ).json();
     const adminGroup = groups.find((group: { name: string }) => group.name === "Server Admin");
 
     const response = await request.post(api("/server/clients/1/permissions"), {

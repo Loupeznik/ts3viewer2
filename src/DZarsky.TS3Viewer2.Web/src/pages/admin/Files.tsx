@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useDeleteFile, useFiles, useRenameFile } from "@/hooks/useFiles";
 
 export const FilesPage = () => {
-  const { data: files, isLoading } = useFiles();
+  const { data: files, isLoading, isError } = useFiles();
   const deleteFile = useDeleteFile();
   const renameFile = useRenameFile();
   const [renameTarget, setRenameTarget] = useState<FileDto | null>(null);
@@ -47,6 +47,8 @@ export const FilesPage = () => {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
+        ) : isError ? (
+          <p className="text-destructive">Failed to load files.</p>
         ) : (
           <div data-testid="files-table" className="relative overflow-x-auto shadow-md sm:rounded-lg">
             <Table>

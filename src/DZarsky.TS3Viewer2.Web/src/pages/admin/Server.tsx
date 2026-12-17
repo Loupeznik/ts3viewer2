@@ -35,7 +35,7 @@ type ServerPageProps = {
 };
 
 export const ServerPage = ({ showActions = true }: ServerPageProps) => {
-  const { data, isLoading, dataUpdatedAt } = useServerInfo();
+  const { data, isLoading, isError, dataUpdatedAt } = useServerInfo();
   const sendGlobalMessage = useSendGlobalMessage();
   const [now, setNow] = useState(() => Date.now());
   const [isMessageDialogOpen, setIsMessageDialogOpen] = useState(false);
@@ -69,6 +69,8 @@ export const ServerPage = ({ showActions = true }: ServerPageProps) => {
             <Skeleton className="h-8 w-40" />
             <Skeleton className="h-32 w-32 rounded-full" />
           </div>
+        ) : isError ? (
+          <p className="text-center text-destructive">Failed to load server information.</p>
         ) : (
           <Card data-testid="server-info" className="bg-gray-900 border-0">
             <CardContent className="flex flex-col items-center p-8 mx-auto">

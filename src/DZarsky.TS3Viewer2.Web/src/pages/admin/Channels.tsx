@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useChannels, useSendChannelMessage } from "@/hooks/useChannels";
 
 export const ChannelsPage = () => {
-  const { data: channels, isLoading } = useChannels();
+  const { data: channels, isLoading, isError } = useChannels();
   const sendMessage = useSendChannelMessage();
   const [selectedChannel, setSelectedChannel] = useState<ChannelDto | null>(null);
   const [message, setMessage] = useState("");
@@ -39,6 +39,8 @@ export const ChannelsPage = () => {
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </div>
+          ) : isError ? (
+            <p className="text-destructive">Failed to load channels.</p>
           ) : (
             <ul data-testid="channels-list">
               {channels?.map((channel) => (

@@ -7,7 +7,14 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["src/**", "!!**/src/api/**", "!!**/build/**", "!!**/node_modules/**", "!!**/public/**"]
+    "includes": [
+      "src/**",
+      "e2e/**",
+      "!!**/src/api/**",
+      "!!**/build/**",
+      "!!**/node_modules/**",
+      "!!**/public/**"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -15,7 +22,6 @@
     "indentWidth": 2,
     "lineWidth": 120
   },
-
   "linter": {
     "enabled": true,
     "rules": {

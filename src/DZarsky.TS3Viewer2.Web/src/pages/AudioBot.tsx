@@ -38,8 +38,7 @@ export const AudioBotPage = () => {
   });
 
   const onSubmitYtb = (values: YtbFormValues) => {
-    playSong.mutate(values.url);
-    form.reset();
+    playSong.mutate(values.url, { onSuccess: () => form.reset() });
   };
 
   const filteredSongs = files?.filter((file) =>

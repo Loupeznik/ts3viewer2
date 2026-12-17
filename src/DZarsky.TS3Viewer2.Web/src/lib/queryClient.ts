@@ -1,8 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api";
-import { getCurrentUser, signOut } from "@/lib/auth";
-
-export const sessionExpiredEvent = "ts3viewer:session-expired";
+import { getCurrentUser, sessionExpiredEvent, signOut } from "@/lib/auth";
 
 /**
  * A 401 means the stored token is no longer accepted. It is dropped so the next request fetches a fresh app token,
@@ -26,7 +24,8 @@ export const queryClient = new QueryClient({
   mutationCache: new MutationCache({ onError: handleUnauthorized }),
   defaultOptions: {
     queries: {
-      retry: (failureCount, error) => failureCount < 2 && !isApiError(error, 403) && !isApiError(error, 404),
+      retry: (failureCount, error) =>
+        failureCount < 2 && !isApiError(error, 401) && !isApiError(error, 403) && !isApiError(error, 404),
       refetchOnWindowFocus: false,
     },
   },

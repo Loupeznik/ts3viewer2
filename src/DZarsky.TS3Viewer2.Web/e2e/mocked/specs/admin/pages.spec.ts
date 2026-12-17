@@ -1,12 +1,17 @@
-import { expect, test } from "../../test";
 import { mockServerGroups, setupAdminAuth } from "../../fixtures/admin-auth";
+import { expect, test } from "../../test";
 
 test.describe("Channels admin page", () => {
   test("channels page loads with channel list", async ({ page }) => {
     await setupAdminAuth(page);
     await mockServerGroups(page);
     await page.route("**/api/v1/server/channels**", (route) => {
-      route.fulfill({ json: [{ id: 1, name: "Default Channel" }, { id: 2, name: "Music" }] });
+      route.fulfill({
+        json: [
+          { id: 1, name: "Default Channel" },
+          { id: 2, name: "Music" },
+        ],
+      });
     });
 
     await page.goto("/admin/channels");
@@ -21,7 +26,12 @@ test.describe("Files admin page", () => {
     await setupAdminAuth(page);
     await mockServerGroups(page);
     await page.route("**/api/v1/files**", (route) => {
-      route.fulfill({ json: [{ fullName: "song.mp3", name: "song" }, { fullName: "track.mp3", name: "track" }] });
+      route.fulfill({
+        json: [
+          { fullName: "song.mp3", name: "song" },
+          { fullName: "track.mp3", name: "track" },
+        ],
+      });
     });
 
     await page.goto("/admin/files");
@@ -37,7 +47,14 @@ test.describe("Server admin page", () => {
     await mockServerGroups(page);
     await page.route("**/api/v1/server/info**", (route) => {
       route.fulfill({
-        json: { name: "Test Server", status: "online", clientsOnline: 0, maxClients: 32, queriesOnline: 0, uptime: "0:00:01" },
+        json: {
+          name: "Test Server",
+          status: "online",
+          clientsOnline: 0,
+          maxClients: 32,
+          queriesOnline: 0,
+          uptime: "1.02:03:04",
+        },
       });
     });
 
@@ -45,5 +62,6 @@ test.describe("Server admin page", () => {
 
     await expect(page.getByTestId("server-info")).toBeVisible();
     await expect(page.getByText("Test Server")).toBeVisible();
+    await expect(page.getByText(/^Up 1d 02:03:0\d$/)).toBeVisible();
   });
 });

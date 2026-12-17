@@ -1,6 +1,6 @@
-import { expect, test } from "../../test";
-import { mockServerGroups, setupAdminAuth } from "../../fixtures/admin-auth";
 import { ClientsPage } from "../../../pages/admin/clients.page";
+import { mockServerGroups, setupAdminAuth } from "../../fixtures/admin-auth";
+import { expect, test } from "../../test";
 
 test.describe("Clients admin page", () => {
   test("shows no clients message when empty", async ({ page }) => {

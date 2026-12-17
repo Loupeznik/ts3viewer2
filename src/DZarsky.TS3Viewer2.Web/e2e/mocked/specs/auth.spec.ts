@@ -1,5 +1,5 @@
-import { expect, test } from "../test";
 import { LoginPage } from "../../pages/login.page";
+import { expect, test } from "../test";
 
 test.describe("Authentication", () => {
   test.describe("Login form", () => {
@@ -23,9 +23,7 @@ test.describe("Authentication", () => {
     });
   });
 
-  test("admin page shows login form when not authenticated", async ({
-    page,
-  }) => {
+  test("admin page shows login form when not authenticated", async ({ page }) => {
     await page.goto("/admin");
     await expect(page.getByText("Sign in")).toBeVisible();
     await expect(page.locator('[data-testid="admin-layout"]')).not.toBeVisible();

@@ -29,7 +29,7 @@ type CreateFormValues = z.infer<typeof createSchema>;
 type EditFormValues = z.infer<typeof editSchema>;
 
 export const UsersPage = () => {
-  const { data: users, isLoading } = useUsers();
+  const { data: users, isLoading, isError } = useUsers();
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
@@ -102,6 +102,8 @@ export const UsersPage = () => {
         <div className="flex justify-center m-8">
           <Loader2 className="w-8 h-8 animate-spin" />
         </div>
+      ) : isError ? (
+        <p className="m-4 text-destructive">Failed to load users.</p>
       ) : (
         <div data-testid="users-table">
           <Table>

@@ -35,8 +35,8 @@ export const UploadPage = () => {
   const handleUpload = () => {
     uploadMutation.mutate(validFiles, {
       onSuccess: (result) => {
-        setSuccessfulUploads(result.successful ?? []);
-        setFailedUploads([...(result.failed ?? []), ...invalidFiles.map((file) => file.name)]);
+        setSuccessfulUploads([...new Set(result.successful ?? [])]);
+        setFailedUploads([...new Set([...(result.failed ?? []), ...invalidFiles.map((file) => file.name)])]);
         setSelectedFiles([]);
 
         if (fileInputRef.current) {

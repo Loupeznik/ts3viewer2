@@ -14,12 +14,14 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      manifest: false,
       injectRegister: 'auto',
       devOptions: {
         enabled: false,
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        globIgnores: ['**/esm-*.js'],
       },
     }),
   ],
