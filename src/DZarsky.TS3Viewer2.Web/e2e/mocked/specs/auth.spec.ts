@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { LoginPage } from "../pages/login.page";
+import { expect, test } from "../test";
+import { LoginPage } from "../../pages/login.page";
 
 test.describe("Authentication", () => {
   test.describe("Login form", () => {

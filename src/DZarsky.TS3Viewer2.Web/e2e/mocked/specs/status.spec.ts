@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { StatusPage } from "../pages/status.page";
+import { expect, test } from "../test";
+import { StatusPage } from "../../pages/status.page";
 
 const mockServerInfo = {
   name: "Test Server",
@@ -12,9 +12,6 @@ const mockServerInfo = {
 
 test.describe("Status page", () => {
   test.beforeEach(async ({ page }) => {
-    await page.route(/\/api\/v1\/users\/auth\/token/, (route) =>
-      route.fulfill({ json: { token: "fake-token", expiresIn: 1 } }),
-    );
     await page.route(/\/api\/v1\/server\/info/, (route) =>
       route.fulfill({ json: mockServerInfo }),
     );

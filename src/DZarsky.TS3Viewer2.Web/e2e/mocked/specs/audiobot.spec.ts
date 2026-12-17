@@ -1,11 +1,8 @@
-import { expect, test } from "@playwright/test";
-import { AudioBotPage } from "../pages/audiobot.page";
+import { expect, test } from "../test";
+import { AudioBotPage } from "../../pages/audiobot.page";
 
 test.describe("AudioBot page", () => {
   test.beforeEach(async ({ page }) => {
-    await page.route(/\/api\/v1\/users\/auth\/token/, (route) =>
-      route.fulfill({ json: { token: "fake-token", expiresIn: 1 } }),
-    );
     await page.route(/\/api\/v1\/audiobot\/song/, (route) =>
       route.fulfill({
         json: { title: "Test Song", link: "https://youtube.com/watch?v=test" },

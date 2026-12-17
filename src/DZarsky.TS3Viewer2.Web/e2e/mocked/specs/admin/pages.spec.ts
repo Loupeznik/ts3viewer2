@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../../test";
 import { mockServerGroups, setupAdminAuth } from "../../fixtures/admin-auth";
 
 test.describe("Channels admin page", () => {

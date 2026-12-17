@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "../test";
 
 test.describe("Navigation", () => {
   test("app loads and title matches TS3Viewer", async ({ page }) => {
@@ -9,7 +9,7 @@ test.describe("Navigation", () => {
   test.describe("Navbar links", () => {
     test.beforeEach(async ({ page }) => {
       await page.route("**/api/v1/**", (route) =>
-        route.fulfill({ status: 200, body: JSON.stringify([]) }),
+        route.request().url().endsWith("/auth/token") ? route.fallback() : route.fulfill({ json: [] }),
       );
       await page.goto("/");
     });

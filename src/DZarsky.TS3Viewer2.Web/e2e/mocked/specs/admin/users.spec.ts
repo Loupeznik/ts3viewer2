@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../../test";
 import { mockServerGroups, setupAdminAuth } from "../../fixtures/admin-auth";
-import { UsersPage } from "../../pages/admin/users.page";
+import { UsersPage } from "../../../pages/admin/users.page";
 
 const mockUsers = [
   { id: 1, login: "admin", isActive: true, type: "Admin", roles: [{ id: 1, permission: "ServerAdmin" }] },

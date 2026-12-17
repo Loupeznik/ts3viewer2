@@ -45,6 +45,9 @@ services:
       Security__AllowedOrigins__1: http://localhost:5173
       ConnectionStrings__db: Data Source=/app/data/ts3viewer2.db
       Files__BasePath: /app/data/files
+      Security__RateLimits__AuthPerMinute: "1000"
+      Security__RateLimits__RegistrationPer10Minutes: "1000"
+      Security__RateLimits__UploadPerMinute: "1000"
     volumes:
       - apidata:/app/data
     networks:
