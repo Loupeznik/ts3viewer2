@@ -54,7 +54,7 @@ test.describe("Song files against the real stack", () => {
     await page.getByLabel("New name").fill("../escaped.mp3");
     await page.getByRole("dialog").getByRole("button", { name: "Rename" }).click();
 
-    await expect(page.getByText("Failed to rename file")).toBeVisible();
+    await expect(page.getByText(/plain file name with an allowed audio extension/)).toBeVisible();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByRole("row", { name: /escaped/i })).toHaveCount(0);
     await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();

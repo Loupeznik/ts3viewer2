@@ -14,6 +14,9 @@ namespace DZarsky.TS3Viewer2.Core.Files.Services;
 
 public sealed partial class FileService : IFileService
 {
+    private const string InvalidNewFileNameMessage =
+        "The new name must be a plain file name with an allowed audio extension, e.g. song.mp3";
+
     private readonly FileConfig _fileConfig;
     private readonly ILogger _logger;
 
@@ -90,7 +93,7 @@ public sealed partial class FileService : IFileService
     {
         if (!TryGetFilePath(fullFileName, out var filePath))
         {
-            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, nameof(fullFileName));
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, "Invalid file name");
         }
 
         if (!File.Exists(filePath))
@@ -114,14 +117,14 @@ public sealed partial class FileService : IFileService
     {
         if (string.IsNullOrWhiteSpace(newFileName) || newFileName != Path.GetFileName(newFileName))
         {
-            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, nameof(newFileName));
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, InvalidNewFileNameMessage);
         }
 
         if (!TryGetFilePath(fullFileName, out var filePath) ||
             !TryGetFilePath(ConvertFileName(newFileName), out var newFilePath) ||
             !FileConstants.AllowedExtensions.Contains(Path.GetExtension(newFilePath)))
         {
-            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, nameof(newFileName));
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.InvalidArgument, InvalidNewFileNameMessage);
         }
 
         if (!File.Exists(filePath))
@@ -131,7 +134,7 @@ public sealed partial class FileService : IFileService
 
         if (File.Exists(newFilePath))
         {
-            return ApiResultExtensions.ToApiResult(false, ReasonCodes.Conflict);
+            return ApiResultExtensions.ToApiResult(false, ReasonCodes.Conflict, "A file with this name already exists");
         }
 
         try
