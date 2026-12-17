@@ -1,3 +1,0 @@
-Listing tests:
-  [chromium] › smoke.spec.ts:3:5 › app loads successfully
-Total: 1 test in 1 file
