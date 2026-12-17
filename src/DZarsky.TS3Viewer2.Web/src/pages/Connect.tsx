@@ -17,12 +17,15 @@ export const ConnectPage = () => {
 
   const handleSubmit = (event: React.SyntheticEvent) => {
     event.preventDefault();
-    window.location.assign(`ts3server://${ts3Host}?nickname=${username}`);
+    const query = new URLSearchParams({ nickname: username.trim() });
+    window.location.assign(`ts3server://${ts3Host}?${query.toString()}`);
   };
 
   const handleCopyHost = () => {
-    navigator.clipboard.writeText(ts3Host);
-    toast.success("Server address copied to clipboard");
+    navigator.clipboard
+      .writeText(ts3Host)
+      .then(() => toast.success("Server address copied to clipboard"))
+      .catch(() => toast.error("Could not copy the server address"));
   };
 
   return (
@@ -57,6 +60,7 @@ export const ConnectPage = () => {
                 type="text"
                 id="name"
                 placeholder="Enter your username"
+                maxLength={30}
                 value={username}
                 onChange={onChangeInput}
               />

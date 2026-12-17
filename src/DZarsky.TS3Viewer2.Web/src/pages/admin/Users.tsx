@@ -3,8 +3,7 @@ import { CheckCircle, Loader2, Pencil, PlusCircle, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import type { UserInfoDto } from "@/api";
-import { Permission } from "@/api";
+import { Permission, type UserInfoDto } from "@/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,8 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useCreateUser, useDeleteUser, useUpdateUser, useUsers } from "@/hooks/useUsers";
 
 const createSchema = z.object({
-  login: z.string().min(1, "Login is required"),
-  secret: z.string().min(1, "Password is required"),
+  login: z.string().trim().min(1, "Login is required").max(128),
+  secret: z.string().min(8, "Password must be at least 8 characters long").max(128),
   permissions: z.array(z.enum(Permission)).min(1, "At least one permission is required"),
 });
 
@@ -63,12 +62,14 @@ export const UsersPage = () => {
   };
 
   const onCreateSubmit = (values: CreateFormValues) => {
-    createUser.mutate({ login: values.login, secret: values.secret, permissions: values.permissions });
-    setIsCreateOpen(false);
+    createUser.mutate(
+      { login: values.login, secret: values.secret, permissions: values.permissions },
+      { onSuccess: () => setIsCreateOpen(false) },
+    );
   };
 
   const onEditSubmit = (values: EditFormValues) => {
-    if (!editUser?.id) return;
+    if (editUser?.id === undefined || editUser.id === null) return;
     const updatedUser: UserInfoDto = {
       ...editUser,
       roles: values.permissions.map((p) => {
@@ -77,14 +78,12 @@ export const UsersPage = () => {
       }),
       isActive: values.isActive,
     };
-    updateUser.mutate({ userId: editUser.id, data: updatedUser });
-    setEditUser(null);
+    updateUser.mutate({ userId: editUser.id, user: updatedUser }, { onSuccess: () => setEditUser(null) });
   };
 
   const onDeleteConfirm = () => {
     if (deleteUserId === null) return;
-    deleteUser.mutate(deleteUserId);
-    setDeleteUserId(null);
+    deleteUser.mutate(deleteUserId, { onSuccess: () => setDeleteUserId(null) });
   };
 
   const deleteUserName = users?.find((u) => u.id === deleteUserId)?.login ?? "";

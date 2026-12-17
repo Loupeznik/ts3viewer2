@@ -23,12 +23,15 @@ export const FilesPage = () => {
   };
 
   const handleRename = () => {
-    if (!renameTarget?.fullName || !newName) return;
-    renameFile.mutate({ fullFileName: renameTarget.fullName, newFileName: newName }, { onSuccess: handleRenameClose });
+    if (!renameTarget?.fullName || !newName.trim() || renameFile.isPending) return;
+    renameFile.mutate(
+      { fullFileName: renameTarget.fullName, newFileName: newName.trim() },
+      { onSuccess: handleRenameClose },
+    );
   };
 
   const handleDelete = () => {
-    if (!deleteTarget?.fullName) return;
+    if (!deleteTarget?.fullName || deleteFile.isPending) return;
     deleteFile.mutate(deleteTarget.fullName, {
       onSuccess: () => setDeleteTarget(null),
     });
@@ -64,7 +67,7 @@ export const FilesPage = () => {
                         title="Rename file"
                         onClick={() => {
                           setRenameTarget(file);
-                          setNewName(file.name ?? "");
+                          setNewName(file.fullName ?? "");
                         }}
                       >
                         <Pencil className="h-5 w-5" />
@@ -88,7 +91,7 @@ export const FilesPage = () => {
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor="new-name">New name</Label>
-            <p className="text-sm text-gray-400">Set new file name (with suffix)</p>
+            <p className="text-sm text-gray-400">Include the file extension, e.g. song.mp3</p>
             <Input
               id="new-name"
               value={newName}

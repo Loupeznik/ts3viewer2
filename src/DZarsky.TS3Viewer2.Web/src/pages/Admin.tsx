@@ -1,59 +1,34 @@
-import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Outlet } from "react-router";
 import { Card, CardContent } from "@/components/ui/card";
-import type { UserDto } from "../api";
+import { type CurrentUser, getCurrentUser, signOut } from "@/lib/auth";
+import { sessionExpiredEvent } from "@/lib/queryClient";
 import { Login } from "../components/Login";
 import { AdminSideNav } from "../components/navigation/AdminSideNav";
-import { getServerGroups } from "../helpers/ServerHelpers";
-import { revokeToken } from "../helpers/TokenProvider";
-import type { CurrentUserProps } from "../helpers/UserHelper";
-import { getCurrentUser, signIn } from "../helpers/UserHelper";
+
+export type AdminOutletContext = {
+  user: CurrentUser;
+};
 
 export const AdminPage = () => {
-  const [authenticated, setAuthenticated] = useState<boolean>(false);
-  const [currentUser, setCurrentUser] = useState<CurrentUserProps>({} as CurrentUserProps);
+  const queryClient = useQueryClient();
+  const [user, setUser] = useState<CurrentUser | null>(getCurrentUser);
 
-  const checkUser = useCallback(() => {
-    const user = getCurrentUser();
-
-    if (!user.isValid) {
-      return;
-    }
-
-    setCurrentUser(user);
-    setAuthenticated(true);
+  useEffect(() => {
+    const onSessionExpired = () => setUser(null);
+    window.addEventListener(sessionExpiredEvent, onSessionExpired);
+    return () => window.removeEventListener(sessionExpiredEvent, onSessionExpired);
   }, []);
 
-  useEffect(() => {
-    checkUser();
-  }, [checkUser]);
-
-  useEffect(() => {
-    if (authenticated) {
-      getServerGroups();
-    }
-  }, [authenticated]);
-
-  const onLogin = async ({ login, secret }: UserDto) => {
-    if (!login || !secret) {
-      return;
-    }
-
-    const success = await signIn({ login, secret });
-    if (!success) {
-      return;
-    }
-
-    checkUser();
-  };
-
   const onLogout = () => {
-    revokeToken();
-    setAuthenticated(false);
+    signOut();
+    queryClient.clear();
+    setUser(null);
   };
 
-  if (!authenticated) {
-    return <Login onLogin={onLogin} />;
+  if (!user) {
+    return <Login onLogin={() => setUser(getCurrentUser())} />;
   }
 
   return (
@@ -61,9 +36,9 @@ export const AdminPage = () => {
       <h1 className="mb-2 text-3xl font-bold text-center text-foreground">Administration</h1>
       <Card className="mt-3">
         <CardContent className="flex md:flex-row flex-col px-4 py-2.5 text-foreground">
-          <AdminSideNav username={currentUser.username} permissions={currentUser.permissions} onLogout={onLogout} />
+          <AdminSideNav user={user} onLogout={onLogout} />
           <div className="mx-auto w-full md:w-screen">
-            <Outlet />
+            <Outlet context={{ user } satisfies AdminOutletContext} />
           </div>
         </CardContent>
       </Card>

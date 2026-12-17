@@ -21,7 +21,7 @@ export const ChannelsPage = () => {
   };
 
   const handleSend = () => {
-    if (!selectedChannel || selectedChannel.id === undefined || !message) return;
+    if (!selectedChannel || selectedChannel.id === undefined || !message.trim() || sendMessage.isPending) return;
     sendMessage.mutate({ id: selectedChannel.id, message }, { onSuccess: handleClose });
   };
 
@@ -72,6 +72,7 @@ export const ChannelsPage = () => {
             <Label htmlFor="channel-message">Message</Label>
             <Input
               id="channel-message"
+              maxLength={1024}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSend()}

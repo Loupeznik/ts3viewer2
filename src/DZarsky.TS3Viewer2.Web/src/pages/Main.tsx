@@ -5,7 +5,7 @@ import { useServerInfo } from "@/hooks/useServer";
 export const MainPage = () => {
   const { data: server } = useServerInfo();
 
-  const clientsOnline = server ? (server.clientsOnline as number) - (server.queriesOnline as number) : 0;
+  const clientsOnline = Math.max(0, (server?.clientsOnline ?? 0) - (server?.queriesOnline ?? 0));
   const maxClients = server?.maxClients ?? 0;
 
   return (

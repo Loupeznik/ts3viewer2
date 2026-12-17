@@ -8,68 +8,47 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSendGlobalMessage, useServerInfo } from "@/hooks/useServer";
 
+/**
+ * Parses the .NET TimeSpan format "d.hh:mm:ss" (the day part is optional) into seconds
+ */
+const parseUptime = (uptime?: string | null): number | null => {
+  const match = uptime?.match(/^(?:(\d+)\.)?(\d{1,2}):(\d{2}):(\d{2})/);
+  if (!match) {
+    return null;
+  }
+
+  const [, days = "0", hours, minutes, seconds] = match;
+  return Number(days) * 86400 + Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+};
+
+const formatUptime = (totalSeconds: number): string => {
+  const days = Math.floor(totalSeconds / 86400);
+  const time = [Math.floor(totalSeconds / 3600) % 24, Math.floor(totalSeconds / 60) % 60, totalSeconds % 60]
+    .map((part) => part.toString().padStart(2, "0"))
+    .join(":");
+
+  return days > 0 ? `${days}d ${time}` : time;
+};
+
 type ServerPageProps = {
   showActions?: boolean;
 };
 
 export const ServerPage = ({ showActions = true }: ServerPageProps) => {
-  const { data, isLoading } = useServerInfo();
+  const { data, isLoading, dataUpdatedAt } = useServerInfo();
   const sendGlobalMessage = useSendGlobalMessage();
-  const [uptime, setUptime] = useState<string>();
+  const [now, setNow] = useState(() => Date.now());
   const [isMessageDialogOpen, setIsMessageDialogOpen] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (data?.uptime) {
-      setUptime(data.uptime);
-    }
-  }, [data]);
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
 
-  useEffect(() => {
-    if (uptime) {
-      const timeParts = uptime.split(".");
-      let days = 0;
-      let time = uptime;
-
-      if (timeParts.length === 2) {
-        days = parseInt(timeParts[0], 10);
-        time = timeParts[1];
-      }
-
-      let [hours, minutes, seconds] = time.split(":").map((part) => parseInt(part, 10));
-
-      const interval = setInterval(() => {
-        seconds++;
-
-        if (seconds > 59) {
-          seconds = 0;
-          minutes++;
-        }
-
-        if (minutes > 59) {
-          minutes = 0;
-          hours++;
-        }
-
-        if (hours > 23) {
-          hours = 0;
-          days++;
-        }
-
-        let uptimeString = "";
-
-        if (days > 0) {
-          uptimeString += `${days}.`;
-        }
-
-        uptimeString += `${(`0${hours}`).slice(-2)}:${(`0${minutes}`).slice(-2)}:${(`0${seconds}`).slice(-2)}`;
-
-        setUptime(uptimeString);
-      }, 1000);
-
-      return () => clearInterval(interval);
-    }
-  }, [uptime]);
+  const uptimeAtFetch = parseUptime(data?.uptime);
+  const uptime =
+    uptimeAtFetch === null ? null : formatUptime(uptimeAtFetch + Math.max(0, Math.floor((now - dataUpdatedAt) / 1000)));
 
   const handleMessageClose = () => {
     setIsMessageDialogOpen(false);
@@ -77,7 +56,7 @@ export const ServerPage = ({ showActions = true }: ServerPageProps) => {
   };
 
   const handleSendMessage = () => {
-    if (!message) return;
+    if (!message.trim() || sendGlobalMessage.isPending) return;
     sendGlobalMessage.mutate(message, { onSuccess: handleMessageClose });
   };
 
@@ -95,7 +74,7 @@ export const ServerPage = ({ showActions = true }: ServerPageProps) => {
             <CardContent className="flex flex-col items-center p-8 mx-auto">
               <div className="text-center">
                 <h2 className="text-xl font-semibold">{data?.name}</h2>
-                <p className="text-gray-400">{data ? `Up ${uptime}` : "Down"}</p>
+                <p className="text-gray-400">{uptime ? `Up ${uptime}` : "Down"}</p>
               </div>
               <Circle
                 className={data?.status === "online" ? "w-32 h-32 p-6 text-green-400" : "w-32 h-32 p-6 text-red-400"}
@@ -135,6 +114,7 @@ export const ServerPage = ({ showActions = true }: ServerPageProps) => {
             <Label htmlFor="global-message">Message</Label>
             <Input
               id="global-message"
+              maxLength={1024}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}

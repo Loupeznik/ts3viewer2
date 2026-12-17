@@ -1,7 +1,8 @@
 export const serverKeys = {
   all: () => ["server"] as const,
   info: () => [...serverKeys.all(), "info"] as const,
-  clients: (includeQuery?: boolean) => [...serverKeys.all(), "clients", { includeQuery }] as const,
+  clientsAll: () => [...serverKeys.all(), "clients"] as const,
+  clients: (withDetails: boolean) => [...serverKeys.clientsAll(), { withDetails }] as const,
   channels: () => [...serverKeys.all(), "channels"] as const,
   groups: () => [...serverKeys.all(), "groups"] as const,
 };

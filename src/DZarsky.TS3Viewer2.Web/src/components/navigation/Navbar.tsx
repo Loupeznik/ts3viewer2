@@ -1,12 +1,15 @@
 import { Menu, X } from "lucide-react";
-import { useState } from "react";
-import { useLocation } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
 import logo from "../../assets/logo.svg";
 import { NavLink } from "./NavLink";
 
 export const Navbar = () => {
   const [showNavbar, setShowNavbar] = useState<boolean>(false);
   const pathname = useLocation();
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: close the mobile menu whenever the route changes
+  useEffect(() => setShowNavbar(false), [pathname.pathname]);
 
   const handleShowNavbar = () => {
     setShowNavbar(!showNavbar);
@@ -15,10 +18,10 @@ export const Navbar = () => {
   return (
     <nav className="bg-background border-b border-border px-4 py-3">
       <div className="container flex flex-wrap justify-between items-center mx-auto">
-        <a href="/" className="flex items-center gap-2">
+        <Link to="/" className="flex items-center gap-2">
           <img src={logo} className="mr-3 h-6 sm:h-9" alt="Logo" />
           <span className="self-center text-xl font-semibold whitespace-nowrap text-foreground">TeamSpeak3 Viewer</span>
-        </a>
+        </Link>
         <button
           onClick={handleShowNavbar}
           type="button"
@@ -36,7 +39,7 @@ export const Navbar = () => {
             <NavLink url="/bot" name="Audiobot" isActive={pathname.pathname === "/bot"} />
             <NavLink url="/connect" name="Connect" isActive={pathname.pathname === "/connect"} />
             <NavLink url="/upload" name="Song upload" isActive={pathname.pathname === "/upload"} />
-            <NavLink url="/admin" name="Server administration" isActive={pathname.pathname === "/admin"} />
+            <NavLink url="/admin" name="Server administration" isActive={pathname.pathname.startsWith("/admin")} />
           </ul>
         </div>
       </div>

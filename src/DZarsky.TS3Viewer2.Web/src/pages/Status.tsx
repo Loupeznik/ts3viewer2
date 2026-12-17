@@ -7,8 +7,8 @@ import { useServerInfo } from "@/hooks/useServer";
 
 export const StatusPage = () => {
   const { data: server, isLoading: serverLoading, isError: serverError } = useServerInfo();
-  const { data: clients = [], isLoading: clientsLoading } = useClients(true);
-  const { data: channels = [], isLoading: channelsLoading } = useChannels();
+  const { data: clients = [], isLoading: clientsLoading, isError: clientsError } = useClients(true);
+  const { data: channels = [], isLoading: channelsLoading, isError: channelsError } = useChannels();
 
   const isLoading = serverLoading || clientsLoading || channelsLoading;
 
@@ -28,11 +28,11 @@ export const StatusPage = () => {
     );
   }
 
-  if (serverError) {
+  if (serverError || clientsError || channelsError) {
     return (
       <div className="p-4 w-full text-center">
         <h1 className="mb-4 text-3xl font-bold">Detailed status page</h1>
-        <p className="text-destructive">Failed to load server information.</p>
+        <p className="text-destructive">Failed to load the server status. Try again later.</p>
       </div>
     );
   }
@@ -70,8 +70,7 @@ export const StatusPage = () => {
                             )}
                             {client.nickName}
                           </li>
-                        ))
-                        .filter(Boolean)}
+                        ))}
                     </ul>
                   </ul>
                 </li>

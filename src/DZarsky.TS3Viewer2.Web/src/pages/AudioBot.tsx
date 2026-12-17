@@ -11,17 +11,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useCurrentSong, usePauseSong, usePlaySong, useSetVolume, useStopSong, useVolume } from "@/hooks/useAudioBot";
 import { useFiles } from "@/hooks/useFiles";
-import { getAppToken } from "../helpers/TokenProvider";
 
 const ytbSchema = z.object({
-  url: z.string().url("Invalid URL"),
+  url: z.url("Invalid URL").max(2048),
 });
 
 type YtbFormValues = z.infer<typeof ytbSchema>;
 
 export const AudioBotPage = () => {
-  getAppToken();
-
   const [filter, setFilter] = useState("");
 
   const { data: currentSong } = useCurrentSong();
@@ -92,7 +89,7 @@ export const AudioBotPage = () => {
                       variant="outline"
                       size="icon"
                       onClick={() => setVolumeMutation.mutate(currentVolume - 10)}
-                      disabled={setVolumeMutation.isPending}
+                      disabled={setVolumeMutation.isPending || currentVolume <= 0}
                     >
                       <Minus className="size-4" />
                     </Button>
@@ -108,7 +105,7 @@ export const AudioBotPage = () => {
                       variant="outline"
                       size="icon"
                       onClick={() => setVolumeMutation.mutate(currentVolume + 10)}
-                      disabled={setVolumeMutation.isPending}
+                      disabled={setVolumeMutation.isPending || currentVolume >= 100}
                     >
                       <Plus className="size-4" />
                     </Button>
@@ -170,8 +167,8 @@ export const AudioBotPage = () => {
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        onClick={() => playSong.mutate(file.fullName ?? "")}
-                        disabled={playSong.isPending}
+                        onClick={() => file.fullName && playSong.mutate(file.fullName)}
+                        disabled={playSong.isPending || !file.fullName}
                       >
                         <Play className="size-4" />
                       </Button>

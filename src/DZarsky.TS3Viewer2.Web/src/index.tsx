@@ -1,9 +1,9 @@
 import React, { Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
-import * as Sentry from "@sentry/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router";
+import "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import App from "./App";
 
@@ -13,18 +13,16 @@ const ReactQueryDevtools = import.meta.env.DEV
     )
   : null;
 
-function stringToBoolean(str: string): boolean {
-  return str === "true";
-}
-
-if (stringToBoolean(import.meta.env.VITE_SENTRY_ENABLED) === true) {
-  Sentry.init({
-    dsn: import.meta.env.VITE_SENTRY_DSN as string,
-    integrations: [Sentry.browserTracingIntegration()],
-    release: import.meta.env.VITE_VERSION as string,
-    tracesSampleRate: import.meta.env.PROD ? 0.1 : 1.0,
-    environment: import.meta.env.VITE_SENTRY_ENVIRONMENT as string,
-  });
+if (import.meta.env.VITE_SENTRY_ENABLED === "true") {
+  import("@sentry/react").then((Sentry) =>
+    Sentry.init({
+      dsn: import.meta.env.VITE_SENTRY_DSN,
+      integrations: [Sentry.browserTracingIntegration()],
+      release: import.meta.env.VITE_VERSION,
+      tracesSampleRate: import.meta.env.PROD ? 0.1 : 1.0,
+      environment: import.meta.env.VITE_SENTRY_ENVIRONMENT,
+    }),
+  );
 }
 
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);

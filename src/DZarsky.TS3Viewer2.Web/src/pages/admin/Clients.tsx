@@ -13,8 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import type { ClientDto } from "@/api/models/ClientDto";
-import { ClientType } from "@/api/models/ClientType";
+import { type ClientDto, ClientType } from "@/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -51,6 +51,10 @@ export const ClientsPage = () => {
   const [pokeMessage, setPokeMessage] = useState("");
   const [addGroupTarget, setAddGroupTarget] = useState<ClientDto | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState("");
+  const [kickTarget, setKickTarget] = useState<ClientDto | null>(null);
+  const [banTarget, setBanTarget] = useState<ClientDto | null>(null);
+  const [banDuration, setBanDuration] = useState("3600");
+  const [banReason, setBanReason] = useState("");
   const [removeGroupTarget, setRemoveGroupTarget] = useState<{
     databaseId: number;
     serverGroupId: number;
@@ -68,7 +72,7 @@ export const ClientsPage = () => {
   };
 
   const handlePoke = () => {
-    if (!pokeTarget?.id || !pokeMessage.trim()) return;
+    if (pokeTarget?.id === undefined || !pokeMessage.trim()) return;
     pokeClient.mutate(
       { id: pokeTarget.id, message: pokeMessage },
       {
@@ -81,7 +85,7 @@ export const ClientsPage = () => {
   };
 
   const handleAddGroup = () => {
-    if (!addGroupTarget?.databaseId || !selectedGroupId) return;
+    if (addGroupTarget?.databaseId === undefined || !selectedGroupId) return;
     addPermission.mutate(
       { databaseId: addGroupTarget.databaseId, serverGroupId: parseInt(selectedGroupId, 10) },
       {
@@ -90,6 +94,28 @@ export const ClientsPage = () => {
           setSelectedGroupId("");
         },
       },
+    );
+  };
+
+  const handleKick = () => {
+    if (kickTarget?.id === undefined) return;
+    kickClient.mutate(kickTarget.id, { onSuccess: () => setKickTarget(null) });
+  };
+
+  const closeBanDialog = () => {
+    setBanTarget(null);
+    setBanDuration("3600");
+    setBanReason("");
+  };
+
+  const banDurationSeconds = Number(banDuration);
+  const isBanDurationValid = Number.isInteger(banDurationSeconds) && banDurationSeconds >= 0;
+
+  const handleBan = () => {
+    if (banTarget?.id === undefined || !isBanDurationValid) return;
+    banClient.mutate(
+      { id: banTarget.id, duration: banDurationSeconds, reason: banReason.trim() || undefined },
+      { onSuccess: closeBanDialog },
     );
   };
 
@@ -179,13 +205,11 @@ export const ClientsPage = () => {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => client.id !== undefined && kickClient.mutate(client.id)}>
+                        <DropdownMenuItem onClick={() => setKickTarget(client)}>
                           <Trash2 className="mr-2 h-4 w-4" />
                           Kick
                         </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => client.id !== undefined && banClient.mutate({ id: client.id })}
-                        >
+                        <DropdownMenuItem onClick={() => setBanTarget(client)}>
                           <MinusCircle className="mr-2 h-4 w-4" />
                           Ban
                         </DropdownMenuItem>
@@ -217,7 +241,12 @@ export const ClientsPage = () => {
             <DialogTitle>Poke client</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">Send a message via a Poke</p>
-          <Input placeholder="Message" value={pokeMessage} onChange={(e) => setPokeMessage(e.target.value)} />
+          <Input
+            placeholder="Message"
+            maxLength={100}
+            value={pokeMessage}
+            onChange={(e) => setPokeMessage(e.target.value)}
+          />
           <DialogFooter>
             <Button
               variant="outline"
@@ -275,6 +304,55 @@ export const ClientsPage = () => {
             <Button onClick={handleAddGroup} disabled={!selectedGroupId || addPermission.isPending}>
               {addPermission.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Add
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={kickTarget !== null} onOpenChange={(open) => !open && setKickTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Kick client</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Kick <span className="font-semibold">{kickTarget?.nickName}</span> from the server?
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setKickTarget(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleKick} disabled={kickClient.isPending}>
+              {kickClient.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Kick
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={banTarget !== null} onOpenChange={(open) => !open && closeBanDialog()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ban {banTarget?.nickName}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="ban-duration">Duration in seconds (0 bans permanently)</Label>
+            <Input
+              id="ban-duration"
+              type="number"
+              min={0}
+              value={banDuration}
+              onChange={(e) => setBanDuration(e.target.value)}
+            />
+            <Label htmlFor="ban-reason">Reason</Label>
+            <Input id="ban-reason" maxLength={255} value={banReason} onChange={(e) => setBanReason(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={closeBanDialog}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleBan} disabled={!isBanDurationValid || banClient.isPending}>
+              {banClient.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Ban
             </Button>
           </DialogFooter>
         </DialogContent>
